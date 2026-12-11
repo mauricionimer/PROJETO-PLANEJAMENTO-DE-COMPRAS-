@@ -1,5 +1,5 @@
 // Tudo o que deixa o mar vivo e continua leve para placas de vídeo integradas:
-// - mar do modo leve: a receita da água do modo alta sem o espelho (que redesenha o mundo a cada quadro);
+// - mar com a receita da água clássica do three.js (Water.js), mas sem o espelho que redesenha o mundo a cada quadro;
 // - faixa de costa: água rasa turquesa e espuma de ondas chegando na praia;
 // - rastro de espuma atrás dos navios.
 // Um único relógio (tempoAgua) anima tudo de uma vez.
@@ -9,15 +9,15 @@ import * as THREE from 'three';
 export const tempoAgua = { value: 0 };
 
 /**
- * Mar do modo leve: a mesma receita da água do modo alta (quatro camadas de ondas, cor, brilho do sol,
+ * Mar: a mesma receita da água clássica do three.js (quatro camadas de ondas, cor, brilho do sol,
  * sombras e reflexo do céu nas bordas), mas o reflexo vem de um "retrato" do céu feito uma vez só,
  * em vez de um espelho que desenha o mundo inteiro de novo a cada quadro. Fica quase igual e custa
  * uma fração.
  * normais: textura de ondas; dirSol: direção do sol; ceu: retrato do céu (textura cúbica).
  */
-export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1.6 }) {
+export function criarMar({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1.6 }) {
   const material = new THREE.ShaderMaterial({
-    name: 'MarLeve',
+    name: 'Mar',
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, THREE.UniformsLib.lights, {
       normalSampler: { value: null },
       ceuSampler: { value: null },
@@ -54,7 +54,7 @@ export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1
       uniform vec3 waterColor;
       varying vec4 worldPosition;
 
-      // quatro camadas de ondas em escalas e rumos diferentes (como na água do modo alta)
+      // quatro camadas de ondas em escalas e rumos diferentes (como na água clássica do three.js)
       vec4 getNoise( vec2 uv ) {
         float time = uTempo * 0.6;
         vec2 uv0 = ( uv / 103.0 ) + vec2( time / 17.0, time / 29.0 );
@@ -89,7 +89,7 @@ export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1
         vec3 diffuseLight = vec3( 0.0 );
         vec3 specularLight = vec3( 0.0 );
         vec3 eyeDirection = normalize( eye - worldPosition.xyz );
-        // brilho do sol um pouco mais suave que no modo alta: de perto não vira um monte de traços brancos
+        // brilho do sol um pouco mais suave que na água clássica: de perto não vira um monte de traços brancos
         sunLight( surfaceNormal, eyeDirection, 80.0, 1.3, 0.5, diffuseLight, specularLight );
         // reflexo: o céu do retrato, na direção em que a onda reflete o olhar
         vec3 direcao = reflect( -eyeDirection, surfaceNormal );
@@ -119,7 +119,7 @@ export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1
   return mar;
 }
 
-/** Tira um retrato do céu (só o que já está na cena: céu e luzes) para o reflexo do mar leve. */
+/** Tira um retrato do céu (só o que já está na cena: céu e luzes) para o reflexo do mar. */
 export function retratoDoCeu(renderer, cena, tamanho = 64) {
   const alvo = new THREE.WebGLCubeRenderTarget(tamanho, { type: THREE.HalfFloatType });
   new THREE.CubeCamera(1, 10000, alvo).update(renderer, cena);

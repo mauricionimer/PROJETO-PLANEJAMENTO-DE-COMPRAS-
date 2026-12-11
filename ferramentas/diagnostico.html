@@ -12,7 +12,7 @@
 </head>
 <body>
   <!-- Conta malhas e triângulos por parte da cena, para achar o que pesa. -->
-  <!-- Os parâmetros desta página seguem para o mundo, por exemplo ?qualidade=alta -->
+  <!-- Os parâmetros desta página seguem para o mundo, por exemplo ?camera=porto -->
   <iframe id="app"></iframe>
   <pre id="log"></pre>
   <script>
@@ -22,7 +22,7 @@
     quadro.addEventListener('load', async () => {
       const w = quadro.contentWindow;
       for (let i = 0; i < 600 && !w.mundo3d; i++) await new Promise((r) => setTimeout(r, 200));
-      const { cena, qualidade } = w.mundo3d;
+      const { cena } = w.mundo3d;
       const tri = (o) => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
       const porParte = {}, porModelo = {};
       cena.traverseVisible((o) => {
@@ -36,7 +36,6 @@
         const m = (porModelo[nome] ??= { malhas: 0, tri: 0 });
         m.malhas++; m.tri += tri(o);
       });
-      log(`qualidade: ${qualidade}`);
       for (const [k, v] of Object.entries(porParte)) log(`${k}: ${v.malhas} malhas (${v.sombra} com sombra), ${Math.round(v.tri / 1000)} mil triângulos`);
       log('--- maiores');
       Object.entries(porModelo).sort((a, b) => b[1].tri - a[1].tri).slice(0, 18)

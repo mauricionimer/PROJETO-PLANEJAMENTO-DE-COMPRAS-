@@ -41,10 +41,7 @@ O app não precisa de internet nem de instalação: o motor 3D (three.js) e os m
 - **Indicadores no topo** (no mar, no ar, na alfândega, na estrada, entram em 7 dias, atrasados): clique para filtrar.
 - **Busca:** aceita PN, OC, invoice, fornecedor ou descrição. Exemplo: `1000D103` acha todos os embarques com o motor 4N15 e destaca as linhas no detalhe.
 - **Detalhe do pedido:** data de entrada no estoque e faixa de QO, a etapa atual e os 10 marcos da importação (previsão inicial e atual, com os dias de atraso). Também mostra as linhas (OC, linha, programação, item, quantidade). **Seguir** faz a câmera acompanhar o veículo.
-- **Gráficos: leve / alta** (botão no alto, à direita): troca a qualidade e lembra a escolha neste computador.
-  - O modo **leve** é escolhido sozinho em notebooks com vídeo integrado, como Intel Iris ou UHD.
-  - Ele tem menos árvores, sombra mais curta, água simples e sem contorno de seleção, e desenha até 30 quadros por segundo quando o mapa está parado.
-  - O modo **alta** tem água com reflexo e contorno no item sob o mouse.
+- **Gráficos:** feitos para rodar bem em notebooks com vídeo integrado, como Intel Iris ou UHD. Com o mapa parado, o app desenha até 30 quadros por segundo para poupar a placa.
 
 ### Endereços que já abrem num ponto
 
@@ -55,7 +52,6 @@ Servem para apresentações e para mandar um link direto:
 - `?pedido=US501`: abre com a invoice selecionada.
 - `?local=hpe`: abre no painel do CD.
 - `?tocar=6`: já abre passando o tempo a 6 horas por segundo (`tocar=24` é 1 dia por segundo).
-- `?qualidade=leve` ou `?qualidade=alta`: força a qualidade dos gráficos só nesse endereço.
 
 Os parâmetros podem ser combinados, como em `http://localhost:8765/?camera=porto&dia=10&tocar=2`.
 
@@ -107,7 +103,7 @@ Os fornecedores ficam em `FORNECEDORES`, no mesmo arquivo. O nome de cada origem
 ```
 index.html            página (HUD) e mapa de importação do three.js
 iniciar.cmd           abre o servidor local e o navegador
-src/main.js           cena, céu, mar, luz, pós-processamento, câmera, cliques, laço
+src/main.js           cena, céu, mar, luz, câmera, cliques, laço
 src/mundo.js          mapa: terra, porto, aeroporto, CD, rotas, estradas e vagas
 src/agua.js           mar com ondas, espuma na praia e rastro dos navios
 src/vida.js           ambientação: carros, avião decolando, empilhadeiras, radar, gaivotas

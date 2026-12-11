@@ -5,7 +5,7 @@
   --texto-2: #b9c8d8;
   --apagado: #8fa3b8;
   --azul: #4fb3ff;
-  --fundo-vidro: rgba(12, 21, 33, 0.76);
+  --fundo-vidro: rgba(12, 21, 33, 0.93);
   --linha: rgba(255, 255, 255, 0.09);
   --ok: #2ecc71;
   --atencao: #f5b041;
@@ -42,13 +42,11 @@ svg.cheio { fill: currentColor; stroke: none; }
 #palco canvas { display: block; touch-action: none; }
 .camada-rotulos { position: absolute; inset: 0; pointer-events: none; }
 
+/* painéis quase opacos e sem desfoque atrás: refazer o desfoque a cada quadro pesa na placa integrada */
 .vidro {
   background: var(--fundo-vidro);
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
   border: 1px solid var(--linha);
   border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -260,7 +258,7 @@ svg.cheio { fill: currentColor; stroke: none; }
 .tempo-botoes { display: flex; align-items: center; gap: 10px; }
 .btn-redondo {
   width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; font-size: 20px;
-  background: var(--azul); color: #07121d; box-shadow: 0 6px 18px rgba(79, 179, 255, 0.35);
+  background: var(--azul); color: #07121d;
 }
 .btn-redondo:hover { filter: brightness(1.1); }
 .btn-redondo.ativo { background: #fff; }
@@ -299,7 +297,6 @@ svg.cheio { fill: currentColor; stroke: none; }
   display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 999px;
   background: rgba(9, 17, 27, 0.84); border: 1.5px solid var(--cor); color: #fff;
   font-size: 11.5px; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 .pin::after {
   content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; margin-left: -1px;
@@ -321,8 +318,8 @@ svg.cheio { fill: currentColor; stroke: none; }
   top: -8px; left: 0;
   display: flex; flex-direction: column; align-items: center; text-align: center; cursor: pointer; pointer-events: auto;
   padding: 5px 12px; border-radius: 11px; color: #fff;
-  background: rgba(9, 17, 27, 0.58); border: 1px solid rgba(255, 255, 255, 0.18);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+  background: rgba(9, 17, 27, 0.72); border: 1px solid rgba(255, 255, 255, 0.18);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .rotulo-local:hover { background: rgba(20, 38, 58, 0.85); border-color: rgba(255, 255, 255, 0.4); }
 .rotulo-local b { font-size: 13px; }
@@ -330,12 +327,6 @@ svg.cheio { fill: currentColor; stroke: none; }
 .rotulo-local.destaque { background: rgba(18, 64, 110, 0.85); border-color: var(--azul); }
 
 .pin.realce { background: rgba(32, 52, 74, 0.97); border-width: 2px; z-index: 100000 !important; }
-
-/* ---------- Modo leve: sem desfoque atrás dos painéis (refazer o desfoque a cada quadro pesa na placa integrada) ---------- */
-.leve .vidro { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(12, 21, 33, 0.93); }
-.leve .rotulo-local { backdrop-filter: none; background: rgba(9, 17, 27, 0.72); }
-.leve .pin { box-shadow: none; }
-.leve .vidro, .leve .btn-redondo { box-shadow: none; }
 
 /* ---------- Carregamento, erro e diálogo ---------- */
 #carregando {

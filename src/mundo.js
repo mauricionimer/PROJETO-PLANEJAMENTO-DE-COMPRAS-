@@ -47,7 +47,7 @@ const HPE = { centro: [-580, -110] };
 const v3 = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const xz = (p) => [p.x, p.z];
 
-export function construirMundo(cena, modelos, { leve = false } = {}) {
+export function construirMundo(cena, modelos) {
   const mundo = new THREE.Group();
   mundo.name = 'mundo';
   cena.add(mundo);
@@ -76,11 +76,11 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
     mundo.add(m);
     return m;
   };
-  // vegetação: no modo leve há menos árvores e elas não projetam sombra (a sombra desenha tudo de novo)
-  const DENSIDADE = leve ? 0.42 : 1;
+  // vegetação: só uma parte das árvores possíveis, e sem projetar sombra (a sombra desenha tudo de novo)
+  const DENSIDADE = 0.42;
   const plantar = (nome, x, z, opcoes) => {
     const m = colocar(nome, x, z, opcoes);
-    if (leve) m.traverse((o) => { o.castShadow = false; });
+    m.traverse((o) => { o.castShadow = false; });
     return m;
   };
 
@@ -303,7 +303,7 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
     meio.y = 170;
     rotasAr[k] = new THREE.QuadraticBezierCurve3(decolagem, meio, pouso.clone());
   }
-  desenharRotas(mundo, rotasMar, rotasAr, leve);
+  desenharRotas(mundo, rotasMar, rotasAr);
 
   // ---------- Vagas (onde cada carga para em cada etapa) ----------
   const docas = arm.userData.docas.map((z) => HPE.centro[1] + z);
@@ -529,16 +529,16 @@ function cerca(grupo, x0, x1, z0, z1) {
   lado(0.15, z1 - z0, x0, (z0 + z1) / 2);
 }
 
-function desenharRotas(grupo, mar, ar, leve) {
-  // no modo leve a água é mais clara: a linha precisa de mais contraste
-  const linhaMar = new THREE.LineDashedMaterial({ color: leve ? '#ffffff' : '#e8f8ff', dashSize: 6, gapSize: 5, transparent: true, opacity: leve ? 0.7 : 0.5 });
+function desenharRotas(grupo, mar, ar) {
+  // linha branca e bem marcada: a água clara pede contraste
+  const linhaMar = new THREE.LineDashedMaterial({ color: '#ffffff', dashSize: 6, gapSize: 5, transparent: true, opacity: 0.7 });
   for (const c of Object.values(mar)) {
     const pts = c.getSpacedPoints(160).map((p) => p.clone().setY(1.4));
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), linhaMar);
     l.computeLineDistances();
     grupo.add(l);
   }
-  const linhaAr = new THREE.LineDashedMaterial({ color: '#fff7d6', dashSize: 3, gapSize: 6, transparent: true, opacity: leve ? 0.5 : 0.35 });
+  const linhaAr = new THREE.LineDashedMaterial({ color: '#fff7d6', dashSize: 3, gapSize: 6, transparent: true, opacity: 0.5 });
   for (const c of Object.values(ar)) {
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(100)), linhaAr);
     l.computeLineDistances();

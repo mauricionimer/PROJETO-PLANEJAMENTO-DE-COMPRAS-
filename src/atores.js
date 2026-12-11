@@ -310,11 +310,6 @@ export function criarAtores(cena, mundo, modelos, embarques, { aoClicar } = {}) 
       return lista.filter((a) => a.raiz.visible).map((a) => a.alvo3d);
     },
 
-    objetoVisivel(a) {
-      if (!a?.modo) return null;
-      return a.modo === 'carga' ? a.carga : a.veiculos[a.modo];
-    },
-
     marcar(a, classe, ligado) {
       a?.el.classList.toggle(classe, ligado);
     },
