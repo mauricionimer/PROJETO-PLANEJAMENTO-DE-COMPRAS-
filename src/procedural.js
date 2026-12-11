@@ -1,9 +1,8 @@
 // Peças modeladas no código, para o que não existe pronto e gratuito com boa qualidade:
 // guindaste de porto (pórtico), armazém da HPE, torre de controle, pista, estradas,
-// cais, contêineres que mudam de cor conforme o status, letreiros e nuvens.
+// cais, contêineres que mudam de cor conforme o status e letreiros.
 
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.75, metalness: 0.05, ...extra });
 
@@ -329,78 +328,6 @@ export function estrada(pontos, largura = 7, y = 3.06) {
 }
 
 // ---------- Céu e efeitos ----------
-
-let materialNuvem = null, materialNuvemFundo = null;
-/**
- * Nuvem fofa: várias bolhas irregulares (grandes no meio, pequenas em volta), base reta,
- * sombreado suave e degradê de branco (topo) para cinza-azulado (base) gravado nos vértices.
- * Tudo vira uma malha só e um material único para todas as nuvens: continua uma chamada de desenho por nuvem.
- */
-export function nuvem(semente = 1) {
-  let s = semente;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  // translúcida: um passo só de profundidade (casca de fora) e depois a cor com transparência,
-  // para não aparecerem as bolhas de dentro umas através das outras
-  materialNuvem ??= new THREE.MeshLambertMaterial({
-    vertexColors: true, emissive: '#e8f0f8', emissiveIntensity: 0.3, transparent: true, opacity: 0.66, depthWrite: false,
-  });
-  materialNuvemFundo ??= new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
-  const base = new THREE.Color('#a9bccf');
-  const topo = new THREE.Color('#ffffff');
-  const cor = new THREE.Color();
-  const comprimento = 26 + r() * 20;
-  const bolhas = [];
-  for (let i = 0; i < 3; i++) {
-    bolhas.push({ raio: 8 + r() * 5, x: (i - 1) * comprimento * 0.3 + (r() - 0.5) * 4, y: 2 + r() * 3, z: (r() - 0.5) * 6, detalhe: 3 });
-  }
-  const pequenas = 6 + Math.floor(r() * 5);
-  for (let i = 0; i < pequenas; i++) {
-    bolhas.push({ raio: 3.5 + r() * 4, x: (r() - 0.5) * comprimento * 1.1, y: r() * 4, z: (r() - 0.5) * 16, detalhe: 2 });
-  }
-  // bolhas no alto: o topo "couve-flor" das nuvens de verdade
-  for (let i = 0; i < 3 + Math.floor(r() * 3); i++) {
-    bolhas.push({ raio: 4 + r() * 3, x: (r() - 0.5) * comprimento * 0.6, y: 7 + r() * 3, z: (r() - 0.5) * 7, detalhe: 2 });
-  }
-  const fase = r() * 10;
-  const partes = bolhas.map((b) => {
-    const g = new THREE.IcosahedronGeometry(b.raio, b.detalhe);
-    const pos = g.attributes.position;
-    const cores = new Float32Array(pos.count * 3);
-    const v = new THREE.Vector3();
-    for (let k = 0; k < pos.count; k++) {
-      v.fromBufferAttribute(pos, k);
-      // superfície irregular (calombos), igual nos vértices repetidos porque depende só da posição
-      const calombo = 1 + 0.13 * Math.sin(v.x * 0.9 + fase) * Math.sin(v.y * 1.1 + fase * 0.7) * Math.sin(v.z * 0.8 + fase * 1.3)
-        + 0.05 * Math.sin(v.x * 2.3 - v.z * 1.9 + fase);
-      v.multiplyScalar(calombo);
-      v.y *= 0.78;
-      v.add(new THREE.Vector3(b.x, b.y, b.z));
-      if (v.y < 0) v.y *= 0.28; // base reta, como cúmulo de verdade
-      pos.setXYZ(k, v.x, v.y, v.z);
-      cor.copy(base).lerp(topo, THREE.MathUtils.smoothstep(v.y, -2, 9));
-      cores.set([cor.r, cor.g, cor.b], k * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
-    g.deleteAttribute('uv');
-    g.deleteAttribute('normal');
-    // junta os vértices repetidos e recalcula as normais: sombreado suave, sem facetas
-    const lisa = mergeVertices(g);
-    lisa.computeVertexNormals();
-    g.dispose();
-    return lisa;
-  });
-  const geo = mergeGeometries(partes);
-  partes.forEach((g) => g.dispose());
-  const fundo = new THREE.Mesh(geo, materialNuvemFundo);
-  fundo.renderOrder = 8;
-  const malha = new THREE.Mesh(geo, materialNuvem);
-  malha.renderOrder = 9;
-  malha.castShadow = false;
-  malha.receiveShadow = false;
-  const grupo = new THREE.Group();
-  grupo.add(fundo, malha);
-  return grupo;
-}
 
 let texturaHalo;
 /** Disco luminoso no chão/água sob cada veículo, na cor do status. */

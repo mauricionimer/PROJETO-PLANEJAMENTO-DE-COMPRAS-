@@ -99,7 +99,7 @@ export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1
         float rf0 = 0.02;
         float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );
         vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;
-        // sombra de nuvem e navio escurece a água, mas sem virar mancha preta
+        // sombra de navio e guindaste escurece a água, mas sem virar mancha preta
         float sombra = mix( 0.45, 1.0, getShadowMask() );
         vec3 albedo = mix( ( sunColor * diffuseLight * 0.05 + scatter ) * sombra, reflectionSample + specularLight * sombra, reflectance );
         gl_FragColor = vec4( albedo, 1.0 );

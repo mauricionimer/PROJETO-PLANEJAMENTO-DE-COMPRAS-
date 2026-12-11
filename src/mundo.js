@@ -333,15 +333,6 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
     }
   };
 
-  const nuvens = [];
-  for (let i = 0; i < 16; i++) {
-    const n = P.nuvem(i * 31 + 7);
-    n.position.set(-760 + rnd() * 1500, 110 + rnd() * 50, -520 + rnd() * 980);
-    n.scale.setScalar(1 + rnd() * 1.2);
-    mundo.add(n);
-    nuvens.push(n);
-  }
-
   const locais = {
     porto: v3(-262, 45), aeroporto: v3(-395, -185), hpe: v3(-560, -110), sp: v3(-360, 170),
   };
@@ -368,7 +359,7 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
     return { objeto: m, local };
   });
   // peças paradas de cada guindaste viram poucas malhas; carrinho, cabo e spreader continuam animados
-  const pular = new Set([...nuvens, ...vida.objetos]);
+  const pular = new Set(vida.objetos);
   for (const a of animados) {
     if (a.tipo === 'guindaste') {
       // a estrutura do guindaste não se mexe: entra na junção geral; só carrinho, cabo e spreader ficam soltos
@@ -376,7 +367,6 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
       for (const p of Object.values(a.partes)) pular.add(p);
     } else pular.add(a.obj);
   }
-  for (const n of nuvens) mesclar(n);
   // em quadrados de 260: o que está fora da tela continua sendo pulado pela placa de vídeo
   const juntou = mesclar(mundo, pular, { celula: 260 });
   console.info(`Mundo otimizado: ${juntou.antes} malhas paradas viraram ${juntou.depois}.`);
@@ -406,10 +396,6 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
         }
       }
       vida.animar(t, dt);
-      for (const n of nuvens) {
-        n.position.x += dt * 4;
-        if (n.position.x > 780) n.position.x = -780;
-      }
     },
   };
 }
