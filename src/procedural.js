@@ -3,6 +3,7 @@
 // cais, contêineres que mudam de cor conforme o status, letreiros e nuvens.
 
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.75, metalness: 0.05, ...extra });
 
@@ -329,20 +330,68 @@ export function estrada(pontos, largura = 7, y = 3.06) {
 
 // ---------- Céu e efeitos ----------
 
+let materialNuvem = null;
+/**
+ * Nuvem fofa: várias bolhas irregulares (grandes no meio, pequenas em volta), base reta,
+ * sombreado suave e degradê de branco (topo) para cinza-azulado (base) gravado nos vértices.
+ * Tudo vira uma malha só e um material único para todas as nuvens: continua uma chamada de desenho por nuvem.
+ */
 export function nuvem(semente = 1) {
   let s = semente;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
-  const n = 4 + Math.floor(r() * 4);
-  for (let i = 0; i < n; i++) {
-    const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(6 + r() * 7, 1), m);
-    bola.position.set((i - n / 2) * 7 + r() * 4, r() * 4, r() * 8 - 4);
-    bola.scale.y = 0.6;
-    bola.castShadow = false; // nuvem sem sombra: mar e terra limpos (e menos trabalho na sombra)
-    g.add(bola);
+  materialNuvem ??= new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#e8f0f8', emissiveIntensity: 0.28 });
+  const base = new THREE.Color('#a9bccf');
+  const topo = new THREE.Color('#ffffff');
+  const cor = new THREE.Color();
+  const comprimento = 26 + r() * 20;
+  const bolhas = [];
+  for (let i = 0; i < 3; i++) {
+    bolhas.push({ raio: 8 + r() * 5, x: (i - 1) * comprimento * 0.3 + (r() - 0.5) * 4, y: 2 + r() * 3, z: (r() - 0.5) * 6, detalhe: 3 });
   }
-  return g;
+  const pequenas = 6 + Math.floor(r() * 5);
+  for (let i = 0; i < pequenas; i++) {
+    bolhas.push({ raio: 3.5 + r() * 4, x: (r() - 0.5) * comprimento * 1.1, y: r() * 4, z: (r() - 0.5) * 16, detalhe: 2 });
+  }
+  // bolhas no alto: o topo "couve-flor" das nuvens de verdade
+  for (let i = 0; i < 3 + Math.floor(r() * 3); i++) {
+    bolhas.push({ raio: 4 + r() * 3, x: (r() - 0.5) * comprimento * 0.6, y: 7 + r() * 3, z: (r() - 0.5) * 7, detalhe: 2 });
+  }
+  const fase = r() * 10;
+  const partes = bolhas.map((b) => {
+    const g = new THREE.IcosahedronGeometry(b.raio, b.detalhe);
+    const pos = g.attributes.position;
+    const cores = new Float32Array(pos.count * 3);
+    const v = new THREE.Vector3();
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k);
+      // superfície irregular (calombos), igual nos vértices repetidos porque depende só da posição
+      const calombo = 1 + 0.13 * Math.sin(v.x * 0.9 + fase) * Math.sin(v.y * 1.1 + fase * 0.7) * Math.sin(v.z * 0.8 + fase * 1.3)
+        + 0.05 * Math.sin(v.x * 2.3 - v.z * 1.9 + fase);
+      v.multiplyScalar(calombo);
+      v.y *= 0.78;
+      v.add(new THREE.Vector3(b.x, b.y, b.z));
+      if (v.y < 0) v.y *= 0.28; // base reta, como cúmulo de verdade
+      pos.setXYZ(k, v.x, v.y, v.z);
+      cor.copy(base).lerp(topo, THREE.MathUtils.smoothstep(v.y, -2, 9));
+      cores.set([cor.r, cor.g, cor.b], k * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+    g.deleteAttribute('uv');
+    g.deleteAttribute('normal');
+    // junta os vértices repetidos e recalcula as normais: sombreado suave, sem facetas
+    const lisa = mergeVertices(g);
+    lisa.computeVertexNormals();
+    g.dispose();
+    return lisa;
+  });
+  const geo = mergeGeometries(partes);
+  partes.forEach((g) => g.dispose());
+  const malha = new THREE.Mesh(geo, materialNuvem);
+  malha.castShadow = false;
+  malha.receiveShadow = false;
+  const grupo = new THREE.Group();
+  grupo.add(malha);
+  return grupo;
 }
 
 let texturaHalo;
