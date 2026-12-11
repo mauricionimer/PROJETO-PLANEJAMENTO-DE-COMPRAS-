@@ -20,8 +20,8 @@ export function materialMarLeve(normais, ambiente) {
   if (!THREE.ShaderChunk.normal_fragment_maps.includes(ORIGINAL)) console.warn('Mar: trecho de normais mudou no three.js; ondas sem animação.');
   const normaisAnimadas = THREE.ShaderChunk.normal_fragment_maps.replace(ORIGINAL, /* glsl */`
         // duas camadas de ondas, em escalas e direções diferentes: o padrão não se repete e o mar se mexe
-        vec3 ondaA = texture2D( normalMap, vNormalMapUv + vec2( uTempo * 0.045, uTempo * 0.026 ) ).xyz * 2.0 - 1.0;
-        vec3 ondaB = texture2D( normalMap, vNormalMapUv * 0.41 + vec2( - uTempo * 0.021, uTempo * 0.032 ) ).xyz * 2.0 - 1.0;
+        vec3 ondaA = texture2D( normalMap, vNormalMapUv + vec2( uTempo * 0.016, uTempo * 0.009 ) ).xyz * 2.0 - 1.0;
+        vec3 ondaB = texture2D( normalMap, vNormalMapUv * 0.41 + vec2( - uTempo * 0.0075, uTempo * 0.011 ) ).xyz * 2.0 - 1.0;
         vec3 mapN = normalize( vec3( ondaA.xy + ondaB.xy, ondaA.z * ondaB.z ) );`);
   m.onBeforeCompile = (s) => {
     s.uniforms.uTempo = tempoAgua;
@@ -29,7 +29,7 @@ export function materialMarLeve(normais, ambiente) {
       .replace('#include <normal_fragment_maps>', normaisAnimadas)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         // manchas grandes que passeiam devagar: o mar não fica de uma cor só
-        float mancha = texture2D( normalMap, vNormalMapUv * 0.047 + vec2( uTempo * 0.004, uTempo * 0.0025 ) ).g;
+        float mancha = texture2D( normalMap, vNormalMapUv * 0.047 + vec2( uTempo * 0.0015, uTempo * 0.001 ) ).g;
         diffuseColor.rgb *= 0.78 + 0.44 * mancha;`);
   };
   m.customProgramCacheKey = () => 'mar-leve';
