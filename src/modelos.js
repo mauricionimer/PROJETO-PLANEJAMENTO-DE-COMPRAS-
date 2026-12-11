@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mesclar } from './otimizar.js';
 
 // tamanho: maior medida na horizontal (ou a altura, quando medida = 'altura').
 // Navio, avião e carreta têm a frente no eixo +Z.
@@ -89,5 +90,35 @@ function normalizar(cena, { tamanho, medida }) {
   raiz.add(cena);
   raiz.scale.setScalar(escala);
   raiz.userData.medidas = { x: t.x * escala, y: t.y * escala, z: t.z * escala };
+  assarCores(raiz);
+  mesclar(raiz); // cada modelo vira poucas malhas (em geral uma só): as cópias ficam bem mais leves
   return raiz;
+}
+
+// Materiais de cor lisa viram cor gravada nos vértices de um material único.
+// Assim um navio de 9 cores é desenhado de uma vez, e todas as árvores do mapa também.
+const MAT_CORES = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
+const MAT_CORES_DUPLO = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide });
+
+function assarCores(raiz) {
+  raiz.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const m = o.material;
+    if (!(m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial)) return;
+    if (m.map || m.normalMap || m.emissiveMap || m.alphaMap || m.transparent || m.alphaTest > 0) return;
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity ?? 1) > 0.05) return;
+    const g = o.geometry.clone();
+    const n = g.attributes.position.count;
+    const existente = m.vertexColors ? g.attributes.color : null;
+    const cor = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      cor[i * 3] = m.color.r * (existente ? existente.getX(i) : 1);
+      cor[i * 3 + 1] = m.color.g * (existente ? existente.getY(i) : 1);
+      cor[i * 3 + 2] = m.color.b * (existente ? existente.getZ(i) : 1);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+    g.deleteAttribute('uv');
+    o.geometry = g;
+    o.material = m.side === THREE.DoubleSide ? MAT_CORES_DUPLO : MAT_CORES;
+  });
 }

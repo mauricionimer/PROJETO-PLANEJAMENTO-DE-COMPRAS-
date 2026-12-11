@@ -7,6 +7,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { aleatorio, dentroDoPoligono } from './util.js';
 import * as P from './procedural.js';
 import { FORNECEDORES } from './dados-exemplo.js';
+import { mesclar } from './otimizar.js';
 
 export const TOPO = 3; // altura do chão das áreas de terra
 
@@ -44,7 +45,7 @@ const HPE = { centro: [-580, -110] };
 const v3 = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const xz = (p) => [p.x, p.z];
 
-export function construirMundo(cena, modelos) {
+export function construirMundo(cena, modelos, { leve = false } = {}) {
   const mundo = new THREE.Group();
   mundo.name = 'mundo';
   cena.add(mundo);
@@ -71,6 +72,13 @@ export function construirMundo(cena, modelos) {
     m.rotation.y = rot;
     m.scale.multiplyScalar(escala);
     mundo.add(m);
+    return m;
+  };
+  // vegetação: no modo leve há menos árvores e elas não projetam sombra (a sombra desenha tudo de novo)
+  const DENSIDADE = leve ? 0.42 : 1;
+  const plantar = (nome, x, z, opcoes) => {
+    const m = colocar(nome, x, z, opcoes);
+    if (leve) m.traverse((o) => { o.castShadow = false; });
     return m;
   };
 
@@ -142,10 +150,10 @@ export function construirMundo(cena, modelos) {
       const a = d.dot(u), b = d.dot(v);
       return a > -108 && a < 20 && b > -56 && b < 38;
     };
-    espalhar(pontos, 26, exclui, o.semente, (x, z, r) => {
-      if (o.vegetacao === 'palmeiras') colocar(r < 0.5 ? 'palmeira-1' : 'palmeira-2', x, z, { escala: 0.8 + r * 0.5 });
+    espalhar(pontos, Math.round(26 * DENSIDADE), exclui, o.semente, (x, z, r) => {
+      if (o.vegetacao === 'palmeiras') plantar(r < 0.5 ? 'palmeira-1' : 'palmeira-2', x, z, { escala: 0.8 + r * 0.5 });
       else if (o.vegetacao === 'cidade' && r < 0.3) colocar(['predio-1', 'predio-2', 'predio-3'][Math.floor(r * 30) % 3], x, z, { rot: Math.round(r * 4) * Math.PI / 2 });
-      else colocar('arvore-2', x, z, { escala: 0.8 + r * 0.6 });
+      else plantar('arvore-2', x, z, { escala: 0.8 + r * 0.6 });
     });
     if (k === 'JP') mundo.add(monte(L(-125, 58, TOPO - 1), 34, 42));
     else {
@@ -266,9 +274,9 @@ export function construirMundo(cena, modelos) {
     if (zonas.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) return true;
     return amostrasEstrada.some((p) => Math.abs(p.x - x) < 12 && Math.abs(p.z - z) < 12);
   };
-  espalhar(BRASIL.map(([x, z]) => [Math.max(x, -780), z]), 170, excluiBR, 99, (x, z, r) => {
+  espalhar(BRASIL.map(([x, z]) => [Math.max(x, -780), z]), Math.round(170 * DENSIDADE), excluiBR, 99, (x, z, r) => {
     const perto = x > -300;
-    colocar(perto ? (r < 0.5 ? 'palmeira-1' : 'palmeira-2') : 'arvore-2', x, z, { escala: 0.8 + r * 0.6 });
+    plantar(perto ? (r < 0.5 ? 'palmeira-1' : 'palmeira-2') : 'arvore-2', x, z, { escala: 0.8 + r * 0.6 });
   });
   for (const [x, z, s] of [[-640, 40, 30], [-700, -240, 40], [-530, 270, 26], [-620, 180, 34], [-390, -282, 20], [-720, 330, 36]]) {
     mundo.add(morro(v3(x, z, TOPO - 0.5), s, x));
@@ -288,7 +296,7 @@ export function construirMundo(cena, modelos) {
     meio.y = 170;
     rotasAr[k] = new THREE.QuadraticBezierCurve3(decolagem, meio, pouso.clone());
   }
-  desenharRotas(mundo, rotasMar, rotasAr);
+  desenharRotas(mundo, rotasMar, rotasAr, leve);
 
   // ---------- Vagas (onde cada carga para em cada etapa) ----------
   const docas = arm.userData.docas.map((z) => HPE.centro[1] + z);
@@ -332,10 +340,37 @@ export function construirMundo(cena, modelos) {
   };
   for (const k of Object.keys(ORIGENS)) locais[`origem:${k}`] = v3(ilhas[k].centro.x, ilhas[k].centro.y);
 
+  // ---------- Otimização ----------
+  // clique nas instalações: caixas invisíveis no lugar dos objetos (que serão juntados abaixo)
+  mundo.updateMatrixWorld(true);
+  const matInvisivel = new THREE.MeshBasicMaterial({ visible: false });
+  const alvos = clicaveis.map(({ objeto, local }) => {
+    const caixa = new THREE.Box3().setFromObject(objeto);
+    const t = caixa.getSize(new THREE.Vector3());
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t.x, t.y, t.z), matInvisivel);
+    caixa.getCenter(m.position);
+    m.userData.local = local;
+    mundo.add(m);
+    return { objeto: m, local };
+  });
+  // peças paradas de cada guindaste viram poucas malhas; carrinho, cabo e spreader continuam animados
+  const pular = new Set(nuvens);
+  for (const a of animados) {
+    if (a.tipo === 'guindaste') {
+      // a estrutura do guindaste não se mexe: entra na junção geral; só carrinho, cabo e spreader ficam soltos
+      a.partes = Object.fromEntries(['carrinho', 'cabo', 'spreader'].map((n) => [n, a.obj.getObjectByName(n)]));
+      for (const p of Object.values(a.partes)) pular.add(p);
+    } else pular.add(a.obj);
+  }
+  for (const n of nuvens) mesclar(n);
+  // em quadrados de 260: o que está fora da tela continua sendo pulado pela placa de vídeo
+  const juntou = mesclar(mundo, pular, { celula: 260 });
+  console.info(`Mundo otimizado: ${juntou.antes} malhas paradas viraram ${juntou.depois}.`);
+
   return {
     grupo: mundo,
     rotulos,
-    clicaveis,
+    clicaveis: alvos,
     locais,
     vaga,
     rotas: { mar: rotasMar, ar: rotasAr, estrada: rotasEstrada },
@@ -344,10 +379,10 @@ export function construirMundo(cena, modelos) {
         if (a.tipo === 'guindaste') {
           const s = (Math.sin(t * 0.35 + a.fase) + 1) / 2;
           const x = -4 + s * 26;
-          for (const nome of ['carrinho', 'cabo', 'spreader']) a.obj.getObjectByName(nome).position.x = x;
+          const { carrinho, cabo, spreader } = a.partes;
+          carrinho.position.x = cabo.position.x = spreader.position.x = x;
           const desce = (Math.sin(t * 0.7 + a.fase * 2) + 1) / 2;
-          a.obj.getObjectByName('spreader').position.y = 19.7 - desce * 10;
-          const cabo = a.obj.getObjectByName('cabo');
+          spreader.position.y = 19.7 - desce * 10;
           cabo.scale.y = 0.4 + desce;
           cabo.position.y = 22 - desce * 5;
         } else if (a.tipo === 'rebocador') {
@@ -493,15 +528,16 @@ function cerca(grupo, x0, x1, z0, z1) {
   lado(0.15, z1 - z0, x0, (z0 + z1) / 2);
 }
 
-function desenharRotas(grupo, mar, ar) {
-  const linhaMar = new THREE.LineDashedMaterial({ color: '#e8f8ff', dashSize: 6, gapSize: 5, transparent: true, opacity: 0.5 });
+function desenharRotas(grupo, mar, ar, leve) {
+  // no modo leve a água é mais clara: a linha precisa de mais contraste
+  const linhaMar = new THREE.LineDashedMaterial({ color: leve ? '#ffffff' : '#e8f8ff', dashSize: 6, gapSize: 5, transparent: true, opacity: leve ? 0.7 : 0.5 });
   for (const c of Object.values(mar)) {
-    const pts = c.getSpacedPoints(160).map((p) => p.clone().setY(0.6));
+    const pts = c.getSpacedPoints(160).map((p) => p.clone().setY(1.4));
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), linhaMar);
     l.computeLineDistances();
     grupo.add(l);
   }
-  const linhaAr = new THREE.LineDashedMaterial({ color: '#fff7d6', dashSize: 3, gapSize: 6, transparent: true, opacity: 0.35 });
+  const linhaAr = new THREE.LineDashedMaterial({ color: '#fff7d6', dashSize: 3, gapSize: 6, transparent: true, opacity: leve ? 0.5 : 0.35 });
   for (const c of Object.values(ar)) {
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(100)), linhaAr);
     l.computeLineDistances();

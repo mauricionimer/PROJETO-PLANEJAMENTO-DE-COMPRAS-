@@ -41,6 +41,10 @@ O app não precisa de internet nem de instalação: o motor 3D (three.js) e os m
 - **Indicadores no topo** (no mar, no ar, na alfândega, na estrada, entram em 7 dias, atrasados): clique para filtrar.
 - **Busca:** aceita PN, OC, invoice, fornecedor ou descrição. Exemplo: `1000D103` acha todos os embarques com o motor 4N15 e destaca as linhas no detalhe.
 - **Detalhe do pedido:** data de entrada no estoque e faixa de QO, a etapa atual e os 10 marcos da importação (previsão inicial e atual, com os dias de atraso). Também mostra as linhas (OC, linha, programação, item, quantidade). **Seguir** faz a câmera acompanhar o veículo.
+- **Gráficos: leve / alta** (botão no alto, à direita): troca a qualidade e lembra a escolha neste computador.
+  - O modo **leve** é escolhido sozinho em notebooks com vídeo integrado, como Intel Iris ou UHD.
+  - Ele tem menos árvores, sombra mais curta, água simples e sem contorno de seleção, e desenha até 30 quadros por segundo quando o mapa está parado.
+  - O modo **alta** tem água com reflexo e contorno no item sob o mouse.
 
 ### Endereços que já abrem num ponto
 
@@ -51,6 +55,7 @@ Servem para apresentações e para mandar um link direto:
 - `?pedido=US501`: abre com a invoice selecionada.
 - `?local=hpe`: abre no painel do CD.
 - `?tocar=3`: já abre passando o tempo a 3 dias por segundo.
+- `?qualidade=leve` ou `?qualidade=alta`: força a qualidade dos gráficos só nesse endereço.
 
 Os parâmetros podem ser combinados, como em `http://localhost:8765/?camera=porto&dia=10&tocar=1`.
 
@@ -110,10 +115,11 @@ src/logistica.js      regras de etapa, status e faixa de QO
 src/dados-exemplo.js  dados de exemplo (trocar pelos reais)
 src/procedural.js     peças modeladas no código (guindaste, armazém, torre, pista...)
 src/modelos.js        carrega e ajusta os modelos 3D
+src/otimizar.js       junta peças paradas para a placa de vídeo desenhar menos vezes
 src/estilo.css        visual do HUD
 assets/modelos/       modelos 3D (.glb) e creditos.json
 vendor/three/         three.js r187 (MIT)
-ferramentas/          páginas de apoio: prévia dos modelos e teste rápido da interface
+ferramentas/          páginas de apoio: prévia dos modelos, teste rápido da interface e diagnóstico de desempenho
 ```
 
 Não há etapa de build: os arquivos são servidos como estão (módulos ES e importmap).

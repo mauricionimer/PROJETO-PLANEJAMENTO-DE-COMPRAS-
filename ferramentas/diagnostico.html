@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Diagnóstico de desempenho</title>
+  <style>
+    body { margin: 0; background: #000; }
+    iframe { width: 1600px; height: 1000px; border: 0; display: block; }
+    #log { position: fixed; top: 10px; left: 10px; z-index: 9; max-width: 900px; margin: 0; padding: 10px 12px;
+      background: rgba(0, 0, 0, 0.88); color: #7CFC8A; font: 12px/1.45 Consolas, monospace; white-space: pre-wrap; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Conta malhas e triângulos por parte da cena, para achar o que pesa. -->
+  <!-- Os parâmetros desta página seguem para o mundo, por exemplo ?qualidade=alta -->
+  <iframe id="app"></iframe>
+  <pre id="log"></pre>
+  <script>
+    const log = (m) => { document.getElementById('log').textContent += `${m}\n`; console.log(m); };
+    const quadro = document.getElementById('app');
+    quadro.src = `../index.html${location.search}`;
+    quadro.addEventListener('load', async () => {
+      const w = quadro.contentWindow;
+      for (let i = 0; i < 600 && !w.mundo3d; i++) await new Promise((r) => setTimeout(r, 200));
+      const { cena, qualidade } = w.mundo3d;
+      const tri = (o) => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+      const porParte = {}, porModelo = {};
+      cena.traverseVisible((o) => {
+        if (!o.isMesh) return;
+        let raiz = o; while (raiz.parent && raiz.parent !== cena) raiz = raiz.parent;
+        let modelo = o; while (modelo && !modelo.userData.modelo) modelo = modelo.parent;
+        const chave = raiz.name || raiz.type;
+        const p = (porParte[chave] ??= { malhas: 0, tri: 0, sombra: 0 });
+        p.malhas++; p.tri += tri(o); if (o.castShadow) p.sombra++;
+        const nome = modelo ? modelo.userData.modelo : (o.name || o.geometry.type);
+        const m = (porModelo[nome] ??= { malhas: 0, tri: 0 });
+        m.malhas++; m.tri += tri(o);
+      });
+      log(`qualidade: ${qualidade}`);
+      for (const [k, v] of Object.entries(porParte)) log(`${k}: ${v.malhas} malhas (${v.sombra} com sombra), ${Math.round(v.tri / 1000)} mil triângulos`);
+      log('--- maiores');
+      Object.entries(porModelo).sort((a, b) => b[1].tri - a[1].tri).slice(0, 18)
+        .forEach(([k, v]) => log(`${k}: ${v.malhas} malhas, ${Math.round(v.tri / 1000)} mil tri`));
+      // malhas desenhadas uma a uma (não juntadas), por tipo
+      const soltas = {};
+      cena.traverseVisible((o) => {
+        if (!o.isMesh || o.name === 'mesclado' || o.material.visible === false) return;
+        const k = `${o.parent?.name || o.parent?.type} > ${o.name || o.geometry.type}`;
+        soltas[k] = (soltas[k] ?? 0) + 1;
+      });
+      log('--- desenhadas uma a uma');
+      Object.entries(soltas).sort((a, b) => b[1] - a[1]).slice(0, 25).forEach(([k, n]) => log(`${k}: ${n}`));
+      log('FIM');
+    });
+  </script>
+</body>
+</html>

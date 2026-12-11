@@ -29,6 +29,42 @@ const CAMERAS = {
 };
 
 const semContorno = new URLSearchParams(location.search).get('contorno') === '0';
+
+// Qualidade gráfica: "leve" para placas integradas (Intel Iris/UHD, notebooks), "alta" para placas de vídeo dedicadas.
+// Escolha automática na primeira vez; depois vale o que a pessoa escolher no botão "Gráficos".
+const QUALIDADE = escolherQualidade();
+const LEVE = QUALIDADE === 'leve';
+document.body.classList.toggle('leve', LEVE);
+
+function escolherQualidade() {
+  const pedida = new URLSearchParams(location.search).get('qualidade');
+  if (pedida === 'alta' || pedida === 'leve') return pedida;
+  try {
+    const salva = localStorage.getItem('qualidade');
+    if (salva === 'alta' || salva === 'leve') return salva;
+  } catch { /* navegador sem armazenamento local */ }
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const placa = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (/nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|apple m\d/i.test(placa)) return 'alta';
+  } catch { /* sem informação da placa: fica no leve */ }
+  return 'leve';
+}
+
+const botaoQualidade = document.getElementById('btn-qualidade');
+botaoQualidade.textContent = `Gráficos: ${LEVE ? 'leve' : 'alta'}`;
+botaoQualidade.title = LEVE
+  ? 'Modo leve (bom para notebooks). Clique para o visual completo: reflexo na água, contorno de seleção, resolução máxima.'
+  : 'Visual completo. Clique para o modo leve, se estiver pesado.';
+botaoQualidade.addEventListener('click', () => {
+  try { localStorage.setItem('qualidade', LEVE ? 'alta' : 'leve'); } catch { /* ignora */ }
+  const url = new URL(location.href);
+  url.searchParams.delete('qualidade');
+  location.href = url.toString();
+});
+
 const telaCarga = document.getElementById('carregando');
 const barra = document.getElementById('barra-carga');
 const textoCarga = document.getElementById('texto-carga');
@@ -77,11 +113,12 @@ async function iniciar() {
   // ---------- Renderizador ----------
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // no modo leve o antisserrilhado é o da própria tela (mais barato que o pós-processamento)
+    renderer = new THREE.WebGLRenderer({ antialias: LEVE, powerPreference: 'high-performance' });
   } catch {
     throw new Error('Este navegador ou computador não liberou o WebGL (gráficos 3D). Tente o Chrome ou o Edge atualizados.');
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(LEVE ? Math.min(window.devicePixelRatio, 1) : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(largura(), altura());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -96,7 +133,8 @@ async function iniciar() {
 
   const cena = new THREE.Scene();
   cena.fog = new THREE.FogExp2(0xc9dfec, 0.00036);
-  const camera = new THREE.PerspectiveCamera(42, largura() / altura(), 2, 9000);
+  // near = 6: a câmera nunca chega tão perto (mínimo 22) e a profundidade fica mais precisa longe dela
+  const camera = new THREE.PerspectiveCamera(42, largura() / altura(), 6, 9000);
   camera.position.set(...CAMERAS.geral.pos);
 
   // ---------- Céu, luz ambiente e sol ----------
@@ -122,7 +160,7 @@ async function iniciar() {
   cena.add(new THREE.HemisphereLight(0xdcefff, 0x55704a, 1.0));
   const sol = new THREE.DirectionalLight(0xfff0d8, 2.7);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(4096, 4096);
+  sol.shadow.mapSize.setScalar(LEVE ? 2048 : 4096);
   sol.shadow.bias = -0.0005;
   sol.shadow.normalBias = 0.5;
   sol.shadow.radius = 2;
@@ -133,39 +171,58 @@ async function iniciar() {
   // ---------- Mar ----------
   // sem a textura de ondas a água vira um espelho perfeito; por isso ela é carregada antes (com nova tentativa)
   const normais = await carregarNormaisDaAgua();
-  const agua = new Water(new THREE.PlaneGeometry(6000, 6000), {
-    textureWidth: 1024,
-    textureHeight: 1024,
-    waterNormals: normais,
-    sunDirection: dirSol.clone(),
-    sunColor: 0xffffff,
-    waterColor: 0x0e74a3,
-    distortionScale: 2.4,
-    fog: true,
-  });
+  let agua, animarAgua;
+  if (LEVE) {
+    // água leve: material com ondas animadas e reflexo do céu (sem desenhar a cena de novo para o espelho)
+    normais.repeat.set(36, 36);
+    agua = new THREE.Mesh(
+      new THREE.PlaneGeometry(6000, 6000),
+      new THREE.MeshStandardMaterial({
+        color: 0x0b6a96, roughness: 0.16, metalness: 0.05, normalMap: normais, normalScale: new THREE.Vector2(0.45, 0.45),
+        envMap: cena.environment, envMapIntensity: 0.9,
+      }),
+    );
+    agua.receiveShadow = true;
+    animarAgua = (t) => { normais.offset.set(t * 0.0021, t * 0.0013); };
+  } else {
+    agua = new Water(new THREE.PlaneGeometry(6000, 6000), {
+      textureWidth: 1024,
+      textureHeight: 1024,
+      waterNormals: normais,
+      sunDirection: dirSol.clone(),
+      sunColor: 0xffffff,
+      waterColor: 0x0e74a3,
+      distortionScale: 2.4,
+      fog: true,
+    });
+    agua.material.uniforms.size.value = 1.6;
+    // menos luz difusa branca na água: o mar fica azul de verdade quando visto de cima
+    agua.material.fragmentShader = agua.material.fragmentShader.replace('sunColor * diffuseLight * 0.3', 'sunColor * diffuseLight * 0.05');
+    // a reflexão só é necessária no desenho normal (não nas passadas de contorno)
+    const refletir = agua.onBeforeRender.bind(agua);
+    agua.onBeforeRender = (r, s, c) => { if (!s.overrideMaterial) refletir(r, s, c); };
+    animarAgua = (t) => { agua.material.uniforms.time.value = t * 0.6; };
+  }
   agua.rotation.x = -Math.PI / 2;
-  agua.material.uniforms.size.value = 1.6;
-  // menos luz difusa branca na água: o mar fica azul de verdade quando visto de cima
-  agua.material.fragmentShader = agua.material.fragmentShader.replace('sunColor * diffuseLight * 0.3', 'sunColor * diffuseLight * 0.05');
-  // a reflexão só é necessária no desenho normal (não nas passadas de contorno)
-  const refletir = agua.onBeforeRender.bind(agua);
-  agua.onBeforeRender = (r, s, c) => { if (!s.overrideMaterial) refletir(r, s, c); };
   cena.add(agua);
 
-  // ---------- Pós-processamento: antisserrilhado (MSAA) e contorno de seleção ----------
-  const pr = renderer.getPixelRatio();
-  const alvoRender = new THREE.WebGLRenderTarget(largura() * pr, altura() * pr, { type: THREE.HalfFloatType, samples: 4 });
-  const composer = new EffectComposer(renderer, alvoRender);
-  composer.addPass(new RenderPass(cena, camera));
-  const contorno = new OutlinePass(new THREE.Vector2(largura(), altura()), cena, camera);
-  contorno.edgeStrength = 5;
-  contorno.edgeGlow = 0.5;
-  contorno.edgeThickness = 1.6;
-  contorno.visibleEdgeColor.set('#ffffff');
-  contorno.hiddenEdgeColor.set('#9fd3ff');
-  contorno.enabled = false;
-  composer.addPass(contorno);
-  composer.addPass(new OutputPass());
+  // ---------- Pós-processamento (só no modo alta): antisserrilhado MSAA e contorno de seleção ----------
+  let composer = null, contorno = null;
+  if (!LEVE) {
+    const pr = renderer.getPixelRatio();
+    const alvoRender = new THREE.WebGLRenderTarget(largura() * pr, altura() * pr, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, alvoRender);
+    composer.addPass(new RenderPass(cena, camera));
+    contorno = new OutlinePass(new THREE.Vector2(largura(), altura()), cena, camera);
+    contorno.edgeStrength = 5;
+    contorno.edgeGlow = 0.5;
+    contorno.edgeThickness = 1.6;
+    contorno.visibleEdgeColor.set('#ffffff');
+    contorno.hiddenEdgeColor.set('#9fd3ff');
+    contorno.enabled = false;
+    composer.addPass(contorno);
+    composer.addPass(new OutputPass());
+  }
 
   // ---------- Controles ----------
   const controles = new MapControls(camera, renderer.domElement);
@@ -187,7 +244,7 @@ async function iniciar() {
   textoCarga.textContent = 'Montando o mundo…';
   await new Promise((r) => setTimeout(r, 30));
 
-  const mundo = construirMundo(cena, modelos);
+  const mundo = construirMundo(cena, modelos, { leve: LEVE });
   const hoje = hojeEmDias();
   const embarques = gerarEmbarques(hoje);
   const inicio = hoje - 45, fim = hoje + 90;
@@ -279,7 +336,7 @@ async function iniciar() {
   function atualizarTempo(forcarUI = false) {
     atores.atualizar(estado.t);
     const agora = performance.now();
-    if (forcarUI || agora - ultimaUI > 220) {
+    if (forcarUI || agora - ultimaUI > (LEVE ? 450 : 220)) {
       ultimaUI = agora;
       ui.atualizar(estado.t);
     }
@@ -302,10 +359,18 @@ async function iniciar() {
   let inicioClique = null;
   const tela = renderer.domElement;
 
+  // momento da última mexida do usuário: parado, o modo leve desenha menos quadros por segundo
+  let ultimaInteracao = performance.now();
+  const mexeu = () => { ultimaInteracao = performance.now(); };
+  window.addEventListener('pointerdown', mexeu);
+  window.addEventListener('keydown', mexeu);
+  window.addEventListener('wheel', mexeu, { passive: true });
+
   tela.addEventListener('pointermove', (ev) => {
     const r = tela.getBoundingClientRect();
     ponteiro.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     precisaHover = true;
+    if (ev.buttons) mexeu();
   });
   tela.addEventListener('pointerdown', (ev) => {
     inicioClique = { x: ev.clientX, y: ev.clientY, botao: ev.button };
@@ -340,6 +405,7 @@ async function iniciar() {
   }
 
   function atualizarContorno() {
+    if (!contorno) return; // modo leve: o destaque é a etiqueta acesa
     const sel = atores.objetoVisivel(estado.selecionado);
     const objs = [sel, estado.hover].filter((o, i, l) => o && l.indexOf(o) === i);
     contorno.selectedObjects = objs;
@@ -397,7 +463,7 @@ async function iniciar() {
 
   function seguirSombra() {
     const dist = camera.position.distanceTo(controles.target);
-    const meia = limitar(dist * 0.85, 80, 700);
+    const meia = LEVE ? limitar(dist * 0.6, 70, 420) : limitar(dist * 0.85, 80, 700);
     const sc = sol.shadow.camera;
     if (Math.abs(sc.right - meia) > meia * 0.08) {
       sc.left = -meia; sc.right = meia; sc.top = meia; sc.bottom = -meia;
@@ -416,8 +482,8 @@ async function iniciar() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
-    composer.setSize(w, h);
-    contorno.resolution.set(w, h);
+    composer?.setSize(w, h);
+    contorno?.resolution.set(w, h);
     rotulos.setSize(w, h);
   }
   window.addEventListener('resize', redimensionar);
@@ -428,7 +494,18 @@ async function iniciar() {
   document.body.classList.add('pronto');
 
   const _seg = new THREE.Vector3();
+  let ultimoQuadro = 0;
+  let quadros = 0;
+  if (LEVE) renderer.shadowMap.autoUpdate = false;
+  let hoverAtor = null;
+  let relatou = false;
   renderer.setAnimationLoop((ms) => {
+    // modo leve: com o mapa parado, 30 quadros por segundo bastam (metade do trabalho da placa)
+    const parado = !voo && !teclas.size && performance.now() - ultimaInteracao > 1500;
+    if (LEVE && parado && ms - ultimoQuadro < 1000 / 30 - 2) return;
+    ultimoQuadro = ms;
+    // modo leve: a sombra é redesenhada em 1 de cada 3 quadros (o que está parado nem percebe)
+    if (LEVE) renderer.shadowMap.needsUpdate = quadros++ % 3 === 0;
     relogio.update(ms);
     const dt = Math.min(relogio.getDelta(), 0.1);
     const tempo = relogio.getElapsed();
@@ -458,20 +535,32 @@ async function iniciar() {
 
     mundo.animar(tempo, dt);
     atores.animar(dt, tempo, camera);
-    agua.material.uniforms.time.value = tempo * 0.6;
+    animarAgua(tempo);
     u.time.value = tempo;
 
     if (precisaHover) {
       precisaHover = false;
       const alvo = escolher();
-      const obj = alvo?.ator ? atores.objetoVisivel(alvo.ator) : alvo?.objeto ?? null;
+      const obj = alvo?.ator ? atores.objetoVisivel(alvo.ator) : null;
       tela.style.cursor = alvo ? 'pointer' : '';
       if (obj !== estado.hover) estado.hover = obj;
+      const ator = alvo?.ator ?? null;
+      if (ator !== hoverAtor) {
+        atores.marcar(hoverAtor, 'realce', false);
+        atores.marcar(ator, 'realce', true);
+        hoverAtor = ator;
+      }
     }
     atualizarContorno();
 
-    composer.render(dt);
+    if (composer) composer.render(dt);
+    else renderer.render(cena, camera);
     rotulos.render(cena, camera);
+    if (!relatou && relogio.getElapsed() > 0) {
+      relatou = true;
+      const i = renderer.info;
+      console.info(`Gráficos ${QUALIDADE}: ${i.render.calls} chamadas de desenho, ${Math.round(i.render.triangles / 1000)} mil triângulos, ${i.memory.geometries} geometrias.`);
+    }
   });
 
   // Endereço com parâmetros abre direto num ponto: ?camera=porto&dia=5&pedido=US501
@@ -505,5 +594,5 @@ async function iniciar() {
   }
 
   // para depuração no console do navegador
-  window.mundo3d = { cena, camera, controles, atores, mundo, estado, irCamera, selecionar };
+  window.mundo3d = { cena, camera, controles, atores, mundo, estado, irCamera, selecionar, renderer, qualidade: QUALIDADE };
 }
