@@ -14,7 +14,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { carregarModelos } from './modelos.js';
 import { construirMundo } from './mundo.js';
 import { criarAtores } from './atores.js';
-import { materialMarLeve, tempoAgua } from './agua.js';
+import { criarMarLeve, retratoDoCeu, tempoAgua } from './agua.js';
 import { criarInterface } from './interface.js';
 import { gerarEmbarques } from './dados-exemplo.js';
 import { hojeEmDias, limitar, suavizar } from './util.js';
@@ -174,9 +174,10 @@ async function iniciar() {
   const normais = await carregarNormaisDaAgua();
   let agua, animarAgua;
   if (LEVE) {
-    // água leve: material com ondas animadas e reflexo do céu (sem desenhar a cena de novo para o espelho)
-    normais.repeat.set(36, 36);
-    agua = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), materialMarLeve(normais, cena.environment));
+    // água leve: mesma receita da água do modo alta, mas o reflexo é um retrato do céu tirado uma vez só
+    // (a cena aqui ainda só tem o céu e as luzes), em vez de redesenhar o mundo inteiro a cada quadro
+    normais.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    agua = criarMarLeve({ normais, dirSol, ceu: retratoDoCeu(renderer, cena) });
     agua.receiveShadow = true;
     animarAgua = () => {}; // as ondas andam com o relógio da água (tempoAgua)
   } else {

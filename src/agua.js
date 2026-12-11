@@ -1,5 +1,5 @@
 // Tudo o que deixa o mar vivo e continua leve para placas de vídeo integradas:
-// - mar do modo leve: duas camadas de ondas andando em direções diferentes e manchas de cor;
+// - mar do modo leve: a receita da água do modo alta sem o espelho (que redesenha o mundo a cada quadro);
 // - faixa de costa: água rasa turquesa e espuma de ondas chegando na praia;
 // - rastro de espuma atrás dos navios.
 // Um único relógio (tempoAgua) anima tudo de uma vez.
@@ -8,32 +8,122 @@ import * as THREE from 'three';
 
 export const tempoAgua = { value: 0 };
 
-/** Mar do modo leve: material padrão (luz, sombra, névoa e reflexo do céu) com ondas animadas. */
-export function materialMarLeve(normais, ambiente) {
-  const m = new THREE.MeshStandardMaterial({
-    color: 0x08527c, roughness: 0.14, metalness: 0.02,
-    normalMap: normais, normalScale: new THREE.Vector2(0.62, 0.62),
-    envMap: ambiente, envMapIntensity: 0.7,
+/**
+ * Mar do modo leve: a mesma receita da água do modo alta (quatro camadas de ondas, cor, brilho do sol,
+ * sombras e reflexo do céu nas bordas), mas o reflexo vem de um "retrato" do céu feito uma vez só,
+ * em vez de um espelho que desenha o mundo inteiro de novo a cada quadro. Fica quase igual e custa
+ * uma fração.
+ * normais: textura de ondas; dirSol: direção do sol; ceu: retrato do céu (textura cúbica).
+ */
+export function criarMarLeve({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1.6 }) {
+  const material = new THREE.ShaderMaterial({
+    name: 'MarLeve',
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, THREE.UniformsLib.lights, {
+      normalSampler: { value: null },
+      ceuSampler: { value: null },
+      size: { value: tamanho },
+      sunColor: { value: new THREE.Color(0xffffff) },
+      sunDirection: { value: new THREE.Vector3() },
+      eye: { value: new THREE.Vector3() },
+      waterColor: { value: new THREE.Color(cor) },
+    }]),
+    vertexShader: /* glsl */`
+      varying vec4 worldPosition;
+      #include <common>
+      #include <fog_pars_vertex>
+      #include <shadowmap_pars_vertex>
+      #include <logdepthbuf_pars_vertex>
+      void main() {
+        worldPosition = modelMatrix * vec4( position, 1.0 );
+        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+        gl_Position = projectionMatrix * mvPosition;
+        #include <beginnormal_vertex>
+        #include <defaultnormal_vertex>
+        #include <logdepthbuf_vertex>
+        #include <fog_vertex>
+        #include <shadowmap_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uTempo;
+      uniform float size;
+      uniform sampler2D normalSampler;
+      uniform samplerCube ceuSampler;
+      uniform vec3 sunColor;
+      uniform vec3 sunDirection;
+      uniform vec3 eye;
+      uniform vec3 waterColor;
+      varying vec4 worldPosition;
+
+      // quatro camadas de ondas em escalas e rumos diferentes (como na água do modo alta)
+      vec4 getNoise( vec2 uv ) {
+        float time = uTempo * 0.6;
+        vec2 uv0 = ( uv / 103.0 ) + vec2( time / 17.0, time / 29.0 );
+        vec2 uv1 = uv / 107.0 - vec2( time / -19.0, time / 31.0 );
+        vec2 uv2 = uv / vec2( 8907.0, 9803.0 ) + vec2( time / 101.0, time / 97.0 );
+        vec2 uv3 = uv / vec2( 1091.0, 1027.0 ) - vec2( time / 109.0, time / -113.0 );
+        vec4 noise = texture2D( normalSampler, uv0 ) + texture2D( normalSampler, uv1 ) +
+          texture2D( normalSampler, uv2 ) + texture2D( normalSampler, uv3 );
+        return noise * 0.5 - 1.0;
+      }
+
+      void sunLight( const vec3 surfaceNormal, const vec3 eyeDirection, float shiny, float spec, float diffuse, inout vec3 diffuseColor, inout vec3 specularColor ) {
+        vec3 reflection = normalize( reflect( -sunDirection, surfaceNormal ) );
+        float direction = max( 0.0, dot( eyeDirection, reflection ) );
+        specularColor += pow( direction, shiny ) * sunColor * spec;
+        diffuseColor += max( dot( sunDirection, surfaceNormal ), 0.0 ) * sunColor * diffuse;
+      }
+
+      #include <common>
+      #include <packing>
+      #include <bsdfs>
+      #include <fog_pars_fragment>
+      #include <logdepthbuf_pars_fragment>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
+
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec4 noise = getNoise( worldPosition.xz * size );
+        vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );
+        vec3 diffuseLight = vec3( 0.0 );
+        vec3 specularLight = vec3( 0.0 );
+        vec3 eyeDirection = normalize( eye - worldPosition.xyz );
+        // brilho do sol um pouco mais suave que no modo alta: de perto não vira um monte de traços brancos
+        sunLight( surfaceNormal, eyeDirection, 80.0, 1.3, 0.5, diffuseLight, specularLight );
+        // reflexo: o céu do retrato, na direção em que a onda reflete o olhar
+        vec3 direcao = reflect( -eyeDirection, surfaceNormal );
+        direcao.y = abs( direcao.y );
+        vec3 reflectionSample = textureCube( ceuSampler, direcao ).rgb;
+        float theta = max( dot( eyeDirection, surfaceNormal ), 0.0 );
+        float rf0 = 0.02;
+        float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );
+        vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;
+        // sombra de nuvem e navio escurece a água, mas sem virar mancha preta
+        float sombra = mix( 0.45, 1.0, getShadowMask() );
+        vec3 albedo = mix( ( sunColor * diffuseLight * 0.05 + scatter ) * sombra, reflectionSample + specularLight * sombra, reflectance );
+        gl_FragColor = vec4( albedo, 1.0 );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    lights: true,
+    fog: true,
   });
-  // o shader chega aqui com os "#include" ainda fechados: o trecho das normais é aberto e trocado
-  const ORIGINAL = 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;';
-  if (!THREE.ShaderChunk.normal_fragment_maps.includes(ORIGINAL)) console.warn('Mar: trecho de normais mudou no three.js; ondas sem animação.');
-  const normaisAnimadas = THREE.ShaderChunk.normal_fragment_maps.replace(ORIGINAL, /* glsl */`
-        // duas camadas de ondas, em escalas e direções diferentes: o padrão não se repete e o mar se mexe
-        vec3 ondaA = texture2D( normalMap, vNormalMapUv + vec2( uTempo * 0.016, uTempo * 0.009 ) ).xyz * 2.0 - 1.0;
-        vec3 ondaB = texture2D( normalMap, vNormalMapUv * 0.41 + vec2( - uTempo * 0.0075, uTempo * 0.011 ) ).xyz * 2.0 - 1.0;
-        vec3 mapN = normalize( vec3( ondaA.xy + ondaB.xy, ondaA.z * ondaB.z ) );`);
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uTempo = tempoAgua;
-    s.fragmentShader = `uniform float uTempo;\n${s.fragmentShader}`
-      .replace('#include <normal_fragment_maps>', normaisAnimadas)
-      .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-        // manchas grandes que passeiam devagar: o mar não fica de uma cor só
-        float mancha = texture2D( normalMap, vNormalMapUv * 0.047 + vec2( uTempo * 0.0015, uTempo * 0.001 ) ).g;
-        diffuseColor.rgb *= 0.78 + 0.44 * mancha;`);
-  };
-  m.customProgramCacheKey = () => 'mar-leve';
-  return m;
+  material.uniforms.uTempo = tempoAgua;
+  material.uniforms.normalSampler.value = normais;
+  material.uniforms.ceuSampler.value = ceu;
+  material.uniforms.sunDirection.value.copy(dirSol);
+  const mar = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), material);
+  mar.onBeforeRender = (r, s, camera) => { material.uniforms.eye.value.setFromMatrixPosition(camera.matrixWorld); };
+  return mar;
+}
+
+/** Tira um retrato do céu (só o que já está na cena: céu e luzes) para o reflexo do mar leve. */
+export function retratoDoCeu(renderer, cena, tamanho = 64) {
+  const alvo = new THREE.WebGLCubeRenderTarget(tamanho, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(1, 10000, alvo).update(renderer, cena);
+  return alvo.texture;
 }
 
 const RASO = new THREE.Color('#3fd0c4');
