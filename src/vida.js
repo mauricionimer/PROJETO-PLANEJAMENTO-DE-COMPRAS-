@@ -32,7 +32,20 @@ export function criarVida(mundo, { estradas, pista, modelos, radar, empilhadeira
 
   return {
     objetos,
-    animar(t, dt) { for (const a of animadores) a(t, dt); },
+    animar(t, dt) {
+      // no primeiro quadro o relógio pode vir um instante abaixo de zero: começa sempre de 0
+      const tempo = Math.max(0, t || 0);
+      const passo = Math.max(0, dt || 0);
+      for (let i = animadores.length - 1; i >= 0; i--) {
+        try {
+          animadores[i](tempo, passo);
+        } catch (erro) {
+          // é só enfeite: se der problema, ele para e o resto do mundo segue funcionando
+          console.warn('Ambientação desligada por erro:', erro);
+          animadores.splice(i, 1);
+        }
+      }
+    },
   };
 }
 
@@ -71,8 +84,8 @@ function carros(mundo, estradas) {
 
   return [malha, (t) => {
     lista.forEach((c, i) => {
-      const u = (c.inicio + t * c.passo) % 1;
-      const p = c.sentido > 0 ? u : 1 - u;
+      const u = (((c.inicio + t * c.passo) % 1) + 1) % 1; // sempre entre 0 e 1
+      const p = Math.min(1, Math.max(0, c.sentido > 0 ? u : 1 - u));
       c.curva.getPointAt(p, _p);
       c.curva.getTangentAt(p, _t).multiplyScalar(c.sentido);
       _p.x += -_t.z * 1.6; // mão direita

@@ -503,8 +503,9 @@ async function iniciar() {
     // modo leve: a sombra é redesenhada em 1 de cada 3 quadros (o que está parado nem percebe)
     if (LEVE) renderer.shadowMap.needsUpdate = quadros++ % 3 === 0;
     relogio.update(ms);
-    const dt = Math.min(relogio.getDelta(), 0.1);
-    const tempo = relogio.getElapsed();
+    // o primeiro quadro do navegador pode ter horário anterior à criação do relógio: nada de tempo negativo
+    const dt = limitar(relogio.getDelta(), 0, 0.1);
+    const tempo = Math.max(0, relogio.getElapsed());
 
     if (estado.tocando) {
       estado.t += dt * estado.velocidade;
