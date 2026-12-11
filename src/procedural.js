@@ -339,7 +339,7 @@ export function nuvem(semente = 1) {
     const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(6 + r() * 7, 1), m);
     bola.position.set((i - n / 2) * 7 + r() * 4, r() * 4, r() * 8 - 4);
     bola.scale.y = 0.6;
-    bola.castShadow = true;
+    bola.castShadow = false; // nuvem sem sombra: mar e terra limpos (e menos trabalho na sombra)
     g.add(bola);
   }
   return g;
