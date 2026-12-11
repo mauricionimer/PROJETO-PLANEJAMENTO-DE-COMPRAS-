@@ -8,6 +8,8 @@ import { aleatorio, dentroDoPoligono } from './util.js';
 import * as P from './procedural.js';
 import { FORNECEDORES } from './dados-exemplo.js';
 import { mesclar } from './otimizar.js';
+import { anelDeCosta, materialCosta } from './agua.js';
+import { criarVida } from './vida.js';
 
 export const TOPO = 3; // altura do chão das áreas de terra
 
@@ -217,7 +219,7 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
   const torre = P.torreDeControle();
   torre.position.set(-468, TOPO, -186);
   mundo.add(torre);
-  colocar('radar', -482, -166, { rot: 0 });
+  const radar = colocar('radar', -482, -166, { rot: 0 });
   rotulo('<b>Aeroporto de Viracopos</b><small>chegada aérea · alfândega</small>', v3(-395, -160, 38), 'aeroporto', 'grande');
   clicaveis.push({ objeto: terminalCarga, local: 'aeroporto' });
 
@@ -238,7 +240,12 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
   placa.rotation.y = Math.PI / 2;
   mundo.add(placa);
   pisoEm(52, 108, '#a7a39a', -526, -110);
-  for (const [x, z, r] of [[-540, -158, 0.3], [-536, -68, 1.4], [-560, -168, 2]]) colocar('empilhadeira', x, z, { rot: r });
+  colocar('empilhadeira', -560, -168, { rot: 2 });
+  // estas duas ficam indo e voltando entre o pátio e as docas
+  const empilhadeiras = [
+    { obj: colocar('empilhadeira', -536, -150, { rot: 0 }), de: v3(-536, -150, TOPO), ate: v3(-536, -82, TOPO) },
+    { obj: colocar('empilhadeira', -530, -78, { rot: Math.PI }), de: v3(-530, -78, TOPO), ate: v3(-530, -142, TOPO) },
+  ];
   for (let i = 0; i < 10; i++) {
     const x = -545 + (i % 5) * 2.2, z = -64 + Math.floor(i / 5) * 2.2;
     colocar('palete', x, z, { rot: 0 });
@@ -340,6 +347,13 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
   };
   for (const k of Object.keys(ORIGENS)) locais[`origem:${k}`] = v3(ilhas[k].centro.x, ilhas[k].centro.y);
 
+  // ---------- Vida: carros, avião decolando, empilhadeiras, radar, gaivotas ----------
+  const vida = criarVida(mundo, {
+    estradas: rotasEstrada,
+    pista: { x0: PISTA_BR.centro[0] - PISTA_BR.comprimento / 2, x1: PISTA_BR.centro[0] + PISTA_BR.comprimento / 2, z: PISTA_BR.centro[1], y: TOPO + 0.15 },
+    modelos, radar, empilhadeiras, porto: v3(-205, 40),
+  });
+
   // ---------- Otimização ----------
   // clique nas instalações: caixas invisíveis no lugar dos objetos (que serão juntados abaixo)
   mundo.updateMatrixWorld(true);
@@ -354,7 +368,7 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
     return { objeto: m, local };
   });
   // peças paradas de cada guindaste viram poucas malhas; carrinho, cabo e spreader continuam animados
-  const pular = new Set(nuvens);
+  const pular = new Set([...nuvens, ...vida.objetos]);
   for (const a of animados) {
     if (a.tipo === 'guindaste') {
       // a estrutura do guindaste não se mexe: entra na junção geral; só carrinho, cabo e spreader ficam soltos
@@ -391,6 +405,7 @@ export function construirMundo(cena, modelos, { leve = false } = {}) {
           a.obj.rotation.y = -ang;
         }
       }
+      vida.animar(t, dt);
       for (const n of nuvens) {
         n.position.x += dt * 4;
         if (n.position.x > 780) n.position.x = -780;
@@ -466,13 +481,13 @@ function terra(pontos) {
   areia.position.y = -0.4;
   g.add(areia);
   g.add(extrudar(deslocar(pontos, 7), 2.4, [0.6, 1.6], new THREE.MeshStandardMaterial({ map: tex.grama, roughness: 1 })));
-  const raso = new THREE.Mesh(
-    new THREE.ShapeGeometry(forma(deslocar(pontos, -16))).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#46d3c6', transparent: true, opacity: 0.22, depthWrite: false }),
-  );
-  raso.position.y = 0.15;
-  raso.renderOrder = 1;
-  g.add(raso);
+  // água rasa e ondas chegando na praia (animadas em agua.js)
+  const costa = new THREE.Mesh(anelDeCosta(pontos, 34, deslocar), materialCosta());
+  costa.name = 'costa';
+  costa.position.y = 0.16;
+  costa.renderOrder = 1;
+  costa.userData.naoMesclar = true;
+  g.add(costa);
   return g;
 }
 

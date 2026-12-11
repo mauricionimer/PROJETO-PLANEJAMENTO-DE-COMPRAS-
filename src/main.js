@@ -14,6 +14,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { carregarModelos } from './modelos.js';
 import { construirMundo } from './mundo.js';
 import { criarAtores } from './atores.js';
+import { materialMarLeve, tempoAgua } from './agua.js';
 import { criarInterface } from './interface.js';
 import { gerarEmbarques } from './dados-exemplo.js';
 import { hojeEmDias, limitar, suavizar } from './util.js';
@@ -175,15 +176,9 @@ async function iniciar() {
   if (LEVE) {
     // água leve: material com ondas animadas e reflexo do céu (sem desenhar a cena de novo para o espelho)
     normais.repeat.set(36, 36);
-    agua = new THREE.Mesh(
-      new THREE.PlaneGeometry(6000, 6000),
-      new THREE.MeshStandardMaterial({
-        color: 0x0b6a96, roughness: 0.16, metalness: 0.05, normalMap: normais, normalScale: new THREE.Vector2(0.45, 0.45),
-        envMap: cena.environment, envMapIntensity: 0.9,
-      }),
-    );
+    agua = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), materialMarLeve(normais, cena.environment));
     agua.receiveShadow = true;
-    animarAgua = (t) => { normais.offset.set(t * 0.0021, t * 0.0013); };
+    animarAgua = () => {}; // as ondas andam com o relógio da água (tempoAgua)
   } else {
     agua = new Water(new THREE.PlaneGeometry(6000, 6000), {
       textureWidth: 1024,
@@ -249,7 +244,7 @@ async function iniciar() {
   const embarques = gerarEmbarques(hoje);
   const inicio = hoje - 45, fim = hoje + 90;
 
-  const estado = { t: hoje, tocando: false, velocidade: 1, selecionado: null, seguindo: false, hover: null };
+  const estado = { t: hoje, tocando: false, velocidade: 2 / 24, selecionado: null, seguindo: false, hover: null }; // velocidade em dias por segundo
 
   const atores = criarAtores(cena, mundo, modelos, embarques, { aoClicar: (a) => selecionar(a) });
   atores.atualizar(estado.t);
@@ -536,6 +531,7 @@ async function iniciar() {
     mundo.animar(tempo, dt);
     atores.animar(dt, tempo, camera);
     animarAgua(tempo);
+    tempoAgua.value = tempo;
     u.time.value = tempo;
 
     if (precisaHover) {
@@ -588,8 +584,9 @@ async function iniciar() {
   }
   if (params.has('local')) abrirLocal(params.get('local'));
   if (params.has('tocar')) {
-    // modo apresentação: ?tocar=3 já abre andando a 3 dias por segundo
-    document.querySelector(`#velocidades [data-v="${params.get('tocar')}"]`)?.click();
+    // modo apresentação: ?tocar=6 já abre andando a 6 horas por segundo
+    const horas = Number(params.get('tocar'));
+    if (horas > 0) ui.definirVelocidade(horas);
     tocar();
   }
 

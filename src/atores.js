@@ -9,6 +9,7 @@ import { estadoDe, statusDe, STATUS, dataEstoque } from './logistica.js';
 import { FORNECEDORES } from './dados-exemplo.js';
 import { iconeDoEmbarque } from './icones.js';
 import { limitar } from './util.js';
+import { rastroDeNavio } from './agua.js';
 
 const AFUNDAR = 0.22; // parte da altura do navio que fica abaixo da linha d'água
 const HALO = { navio: 26, aviao: 21, carreta: 8.5, carga: 7 };
@@ -120,7 +121,11 @@ export function criarAtores(cena, mundo, modelos, embarques, { aoClicar } = {}) 
     if (a.veiculos[modo]) return a.veiculos[modo];
     const nome = { navio: 'navio-container', aviao: 'aviao', carreta: 'carreta' }[modo];
     const v = modelos.clonar(nome);
-    if (modo === 'navio') v.position.y = -AFUNDAR * med.navio.y;
+    if (modo === 'navio') {
+      v.position.y = -AFUNDAR * med.navio.y;
+      a.rastro = rastroDeNavio(med.navio.z); // espuma atrás do navio enquanto ele navega
+      a.raiz.add(a.rastro);
+    }
     a.raiz.add(v);
     a.veiculos[modo] = v;
     return v;
@@ -205,6 +210,7 @@ export function criarAtores(cena, mundo, modelos, embarques, { aoClicar } = {}) 
         modo = null;
     }
     if (modo !== a.modo) trocarModo(a, modo);
+    if (a.rastro) a.rastro.visible = modo === 'navio' && est.etapa === 'transito';
     if (modo === 'carga') {
       // pilhas vizinhas no mesmo pátio: etiquetas em alturas diferentes para não se cobrirem
       a.pin.position.y = a.carga.userData.altura + 2.5 + (a.vaga % 3) * 3.2;
@@ -276,6 +282,10 @@ export function criarAtores(cena, mundo, modelos, embarques, { aoClicar } = {}) 
         } else if (a.modo === 'aviao') {
           const av = a.veiculos.aviao;
           av.rotation.x += (a.alvo.pitch - av.rotation.x) * k;
+          // em voo, o avião balança de leve (mesmo com o tempo parado)
+          const voando = a.est.etapa === 'transito';
+          av.position.y = voando ? Math.sin(tempo * 0.8 + a.fase) * 0.7 : 0;
+          av.rotation.z = voando ? Math.sin(tempo * 0.55 + a.fase) * 0.05 : 0;
         }
         if (a.status === 'atrasado') a.halo.material.opacity = 0.55 + 0.35 * Math.sin(tempo * 4 + a.fase);
         const compacto = camera.position.distanceTo(r.position) > 520;

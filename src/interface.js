@@ -342,11 +342,14 @@ export function criarInterface({ hoje, inicio, fim, atores, cameras, acoes }) {
   slider.addEventListener('input', () => acoes.tempo(Number(slider.value)));
   $('#btn-play').addEventListener('click', () => acoes.tocar());
   $('#btn-hoje').addEventListener('click', () => acoes.tempo(hoje, true));
+  // velocidade do play em horas por segundo (os botões guardam o número em data-h)
+  function definirVelocidade(horas) {
+    for (const x of document.querySelectorAll('#velocidades [data-h]')) x.classList.toggle('ativo', Number(x.dataset.h) === horas);
+    acoes.velocidade(horas / 24);
+  }
   $('#velocidades').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-v]');
-    if (!b) return;
-    for (const x of document.querySelectorAll('#velocidades [data-v]')) x.classList.toggle('ativo', x === b);
-    acoes.velocidade(Number(b.dataset.v));
+    const b = ev.target.closest('[data-h]');
+    if (b) definirVelocidade(Number(b.dataset.h));
   });
   const marcas = [-30, -15, 0, 15, 30, 60, 90].filter((d) => hoje + d >= inicio && hoje + d <= fim);
   $('#marcas').innerHTML = marcas.map((d) => {
@@ -380,7 +383,8 @@ export function criarInterface({ hoje, inicio, fim, atores, cameras, acoes }) {
     const d = new Date(t * DIA_MS);
     $('#data-ref').textContent = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
     const rel = Math.round(t - hoje);
-    $('#data-rel').textContent = rel === 0 ? 'hoje' : rel > 0 ? `daqui a ${plural(rel, 'dia', 'dias')}` : `há ${plural(-rel, 'dia', 'dias')}`;
+    const quando = rel === 0 ? 'hoje' : rel > 0 ? `daqui a ${plural(rel, 'dia', 'dias')}` : `há ${plural(-rel, 'dia', 'dias')}`;
+    $('#data-rel').textContent = `${quando} · ${String(d.getHours()).padStart(2, '0')}h`;
     $('#data-rel').classList.toggle('fora', rel !== 0);
     const pct = ((t - inicio) / (fim - inicio)) * 100;
     slider.style.setProperty('--pct', `${pct}%`);
@@ -390,6 +394,7 @@ export function criarInterface({ hoje, inicio, fim, atores, cameras, acoes }) {
 
   return {
     atualizar,
+    definirVelocidade,
     mostrarDetalhe(a) {
       if (ui.selecionado !== a) ui.seguindo = false;
       ui.selecionado = a;

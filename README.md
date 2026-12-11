@@ -35,7 +35,7 @@ O app não precisa de internet nem de instalação: o motor 3D (three.js) e os m
 | Aproximar | roda do mouse (aproxima para onde o cursor aponta) |
 | Ver um pedido | clicar no navio, avião, carreta, carga ou etiqueta; ou clicar na lista à esquerda |
 | Ver uma instalação | clicar no nome do porto, aeroporto, CD, São Paulo ou de uma origem |
-| Viajar no tempo | barra de baixo: arrastar a data, ▶ para passar os dias (1, 3 ou 7 dias por segundo), **Hoje** para voltar |
+| Viajar no tempo | barra de baixo: arrastar a data, ▶ para passar o tempo (1, 2 ou 6 horas por segundo, ou 1 dia por segundo; começa em 2 h/s), **Hoje** para voltar |
 | Atalhos de câmera | botões no alto: Visão geral, Brasil, Porto, Aeroporto, CD HPE, Origens |
 
 - **Indicadores no topo** (no mar, no ar, na alfândega, na estrada, entram em 7 dias, atrasados): clique para filtrar.
@@ -54,10 +54,10 @@ Servem para apresentações e para mandar um link direto:
 - `?dia=10`: abre daqui a 10 dias. Use `dia=-20` para 20 dias atrás.
 - `?pedido=US501`: abre com a invoice selecionada.
 - `?local=hpe`: abre no painel do CD.
-- `?tocar=3`: já abre passando o tempo a 3 dias por segundo.
+- `?tocar=6`: já abre passando o tempo a 6 horas por segundo (`tocar=24` é 1 dia por segundo).
 - `?qualidade=leve` ou `?qualidade=alta`: força a qualidade dos gráficos só nesse endereço.
 
-Os parâmetros podem ser combinados, como em `http://localhost:8765/?camera=porto&dia=10&tocar=1`.
+Os parâmetros podem ser combinados, como em `http://localhost:8765/?camera=porto&dia=10&tocar=2`.
 
 ## Premissas
 
@@ -109,6 +109,8 @@ index.html            página (HUD) e mapa de importação do three.js
 iniciar.cmd           abre o servidor local e o navegador
 src/main.js           cena, céu, mar, luz, pós-processamento, câmera, cliques, laço
 src/mundo.js          mapa: terra, porto, aeroporto, CD, rotas, estradas e vagas
+src/agua.js           mar com ondas, espuma na praia e rastro dos navios
+src/vida.js           ambientação: carros, avião decolando, empilhadeiras, radar, gaivotas
 src/atores.js         um ator por embarque: veículo, carga, halo de status e etiqueta
 src/interface.js      indicadores, busca, filtros, lista, detalhes, linha do tempo
 src/logistica.js      regras de etapa, status e faixa de QO

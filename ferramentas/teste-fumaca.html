@@ -70,12 +70,12 @@
         const contar = () => { quadros++; if (quadros < 1e6) w.requestAnimationFrame(contar); };
         w.requestAnimationFrame(contar);
         const t0 = m.estado.t;
-        d.querySelector('#velocidades [data-v="7"]').click();
+        d.querySelector('#velocidades [data-h="24"]').click();
         d.getElementById('btn-play').click();
         log(`ok  play ligado: ${m.estado.tocando}`);
         await esperar(4000);
         d.getElementById('btn-play').click();
-        log(`ok  play a 7 dias/s: avançou ${(m.estado.t - t0).toFixed(1)} dias em ${quadros} quadros desenhados · data: ${d.getElementById('data-ref').textContent}`);
+        log(`ok  play a 1 dia/s: avançou ${(m.estado.t - t0).toFixed(1)} dias em ${quadros} quadros desenhados · data: ${d.getElementById('data-ref').textContent}`);
 
         const contagem = {};
         for (const a of m.atores.lista) contagem[a.est.etapa] = (contagem[a.est.etapa] || 0) + 1;
