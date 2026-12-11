@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pré-visualização dos modelos</title>
+<style>
+  body { margin: 0; background: #20252d; font: 12px system-ui, sans-serif; color: #fff; }
+  #lbl { position: fixed; inset: 0; pointer-events: none; }
+  #lbl div { position: absolute; transform: translate(-50%, 0); background: #0008; padding: 1px 4px; border-radius: 3px; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="lbl"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const nomes = ['navio-container','aviao','carreta','empilhadeira','conteiner-vermelho','conteiner-verde','conteiner-azul','palete','caixas','fabrica','farol','rebocador','palmeira-1','palmeira-2','arvore-2','rochas','rocha-grande','poste','predio-1','predio-2','predio-3','predio-4','radar'];
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color('#2b323c');
+s.add(new THREE.HemisphereLight('#ffffff', '#445', 1.6));
+const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(3, 6, 4); s.add(sun);
+const cols = 6, gap = 2.4;
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
+cam.position.set(cols * gap / 2 - gap / 2, 13, 14); cam.lookAt(cols * gap / 2 - gap / 2, 0, 4.2);
+const loader = new GLTFLoader();
+const info = [];
+await Promise.all(nomes.map(async (n, i) => {
+  const g = await loader.loadAsync(`../assets/modelos/${n}.glb`);
+  const m = g.scene;
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 1.6 / Math.max(size.x, size.y, size.z);
+  const wrap = new THREE.Group(); m.position.sub(c).multiplyScalar(1); m.position.y += size.y / 2; wrap.add(m); wrap.scale.setScalar(k);
+  const x = (i % cols) * gap, z = Math.floor(i / cols) * gap * 1.1;
+  wrap.position.set(x, 0, z); s.add(wrap);
+  const ax = new THREE.AxesHelper(1.1); ax.position.set(x, 0.01, z); s.add(ax);
+  info.push({ n, x, z, size: [size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ') });
+}));
+r.render(s, cam);
+const lbl = document.getElementById('lbl');
+for (const it of info) {
+  const p = new THREE.Vector3(it.x, -0.1, it.z + 0.9).project(cam);
+  const d = document.createElement('div');
+  d.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+  d.textContent = `${it.n} (${it.size})`; lbl.appendChild(d);
+}
+document.title = 'pronto';
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+[
+ {
+  "arquivo": "navio-container.glb",
+  "modelo": "Container Ship",
+  "autor": "Alex Safayan",
+  "fonte": "https://poly.pizza/m/3AmDGcCu6Ll",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "aviao.glb",
+  "modelo": "Airplane",
+  "autor": "Poly by Google",
+  "fonte": "https://poly.pizza/m/a3XrQkLNna9",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "carreta.glb",
+  "modelo": "Cargo Truck",
+  "autor": "J-Toastie",
+  "fonte": "https://poly.pizza/m/Fy3WI3uXNQ",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "empilhadeira.glb",
+  "modelo": "Forklift",
+  "autor": "KolosStudios",
+  "fonte": "https://poly.pizza/m/DTQBuenKJY",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "conteiner-vermelho.glb",
+  "modelo": "Container Red",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/vzzCNUB6Zn",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "conteiner-verde.glb",
+  "modelo": "Container Green",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/h5RUr3vlcS",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "conteiner-azul.glb",
+  "modelo": "Shipping Container",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/dQXRtm5GbO",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "palete.glb",
+  "modelo": "Pallet",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/cUAsYHDqfD",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "caixas.glb",
+  "modelo": "Cardboard Boxes",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/V9KbWC8Vd6",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "fabrica.glb",
+  "modelo": "Factory",
+  "autor": "Poly by Google",
+  "fonte": "https://poly.pizza/m/fCiJW5Qdgbf",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "farol.glb",
+  "modelo": "Lighthouse",
+  "autor": "Poly by Google",
+  "fonte": "https://poly.pizza/m/0t2ZYRBsqX-",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "rebocador.glb",
+  "modelo": "Tugboat",
+  "autor": "Poly by Google",
+  "fonte": "https://poly.pizza/m/eEbXA8_6MeJ",
+  "licenca": "CC BY 3.0"
+ },
+ {
+  "arquivo": "palmeira-1.glb",
+  "modelo": "Palm Tree",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/A6cKJYFsIb",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "palmeira-2.glb",
+  "modelo": "Palm Tree",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/P0tgwyXBgr",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "arvore-2.glb",
+  "modelo": "Tree",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/i4QMw4L64D",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "rochas.glb",
+  "modelo": "Rocks",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/OQvi8PIZ40",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "rocha-grande.glb",
+  "modelo": "Rock Large",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/54jZKTAt5p",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "poste.glb",
+  "modelo": "Street Light",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/0lxF8Dl1jU",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "predio-1.glb",
+  "modelo": "Large Building",
+  "autor": "Kenney",
+  "fonte": "https://poly.pizza/m/ppwtREejXg",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "predio-2.glb",
+  "modelo": "Large Building",
+  "autor": "Kenney",
+  "fonte": "https://poly.pizza/m/sxXonOmtct",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "predio-3.glb",
+  "modelo": "Skyscraper",
+  "autor": "Kenney",
+  "fonte": "https://poly.pizza/m/obYD8hWLTZ",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "predio-4.glb",
+  "modelo": "Small Building",
+  "autor": "Kenney",
+  "fonte": "https://poly.pizza/m/QjL4Fo9dU9",
+  "licenca": "CC0 1.0"
+ },
+ {
+  "arquivo": "radar.glb",
+  "modelo": "Roof Radar",
+  "autor": "Quaternius",
+  "fonte": "https://poly.pizza/m/V7XQDxF8JC",
+  "licenca": "CC0 1.0"
+ }
+]

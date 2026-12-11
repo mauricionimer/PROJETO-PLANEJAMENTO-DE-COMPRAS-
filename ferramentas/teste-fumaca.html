@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Teste rápido da Torre de Controle</title>
+  <style>
+    body { margin: 0; background: #000; }
+    iframe { width: 1600px; height: 1000px; border: 0; display: block; }
+    #log { position: fixed; top: 90px; left: 380px; z-index: 9; max-width: 640px; margin: 0; padding: 10px 12px;
+      background: rgba(0, 0, 0, 0.82); color: #7CFC8A; font: 13px/1.5 Consolas, monospace; white-space: pre-wrap; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Abre o app num quadro, clica pela interface e mostra o que aconteceu. Uso: servidor ligado e abrir
+       http://localhost:8765/ferramentas/teste-fumaca.html -->
+  <iframe id="app" src="../index.html?camera=porto"></iframe>
+  <pre id="log"></pre>
+  <script>
+    const saida = document.getElementById('log');
+    const log = (m) => { saida.textContent += `${m}\n`; console.log(m); };
+    const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+    const quadro = document.getElementById('app');
+    let erros = 0;
+
+    quadro.addEventListener('load', async () => {
+      const w = quadro.contentWindow;
+      const d = quadro.contentDocument;
+      w.addEventListener('error', (e) => { erros++; log(`ERRO: ${e.message}`); });
+      w.addEventListener('unhandledrejection', (e) => { erros++; log(`ERRO: ${e.reason?.message || e.reason}`); });
+      for (let i = 0; i < 600 && !w.mundo3d; i++) await esperar(200);
+      if (!w.mundo3d) return log('FALHOU: o mundo não terminou de carregar');
+      const m = w.mundo3d;
+      const itens = () => d.querySelectorAll('#lista .item').length;
+      try {
+        log(`ok  carregou: ${m.atores.lista.length} embarques, ${itens()} na lista`);
+
+        d.querySelector('.kpi[data-rapido="atrasados"]').click();
+        await esperar(300);
+        log(`ok  indicador "Atrasados": ${itens()} na lista, ${m.atores.lista.filter((a) => a.raiz.visible).length} visíveis no mapa`);
+        d.querySelector('.kpi[data-rapido="atrasados"]').click();
+
+        const busca = d.getElementById('busca');
+        busca.value = '1000D103';
+        busca.dispatchEvent(new Event('input'));
+        await esperar(300);
+        log(`ok  busca "1000D103": ${itens()} embarques`);
+
+        d.querySelector('#lista .item').click();
+        await esperar(600);
+        log(`ok  detalhe aberto: ${d.querySelector('#detalhe h2')?.textContent} · linhas destacadas: ${d.querySelectorAll('#detalhe tr.casa').length}`);
+
+        d.querySelector('[data-acao="seguir"]')?.click();
+        await esperar(300);
+        log(`ok  seguir: ${m.estado.seguindo}`);
+
+        d.getElementById('limpar-filtros').click();
+        await esperar(200);
+        d.querySelector('.chip[data-grupo="modal"][data-valor="AIR"]').click();
+        await esperar(200);
+        log(`ok  filtro Aéreo: ${itens()} na lista`);
+        d.getElementById('limpar-filtros').click();
+
+        d.querySelector('[data-camera="hpe"]').click();
+        await esperar(300);
+        d.querySelector('.rotulo-local[data-local="hpe"]').click();
+        await esperar(500);
+        log(`ok  painel da instalação: ${d.querySelector('#detalhe h2')?.textContent}`);
+
+        let quadros = 0;
+        const contar = () => { quadros++; if (quadros < 1e6) w.requestAnimationFrame(contar); };
+        w.requestAnimationFrame(contar);
+        const t0 = m.estado.t;
+        d.querySelector('#velocidades [data-v="7"]').click();
+        d.getElementById('btn-play').click();
+        log(`ok  play ligado: ${m.estado.tocando}`);
+        await esperar(4000);
+        d.getElementById('btn-play').click();
+        log(`ok  play a 7 dias/s: avançou ${(m.estado.t - t0).toFixed(1)} dias em ${quadros} quadros desenhados · data: ${d.getElementById('data-ref').textContent}`);
+
+        const contagem = {};
+        for (const a of m.atores.lista) contagem[a.est.etapa] = (contagem[a.est.etapa] || 0) + 1;
+        log(`ok  etapas agora: ${JSON.stringify(contagem)}`);
+
+        d.getElementById('btn-hoje').click();
+        await esperar(300);
+        log(`ok  voltar para hoje: ${d.getElementById('data-rel').textContent}`);
+
+        d.querySelector('[data-camera="geral"]').click();
+        await esperar(2500);
+      } catch (e) {
+        erros++;
+        log(`ERRO no teste: ${e.stack || e}`);
+      }
+      log(erros ? `FIM com ${erros} erro(s)` : 'FIM: tudo certo');
+    });
+  </script>
+</body>
+</html>

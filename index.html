@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Torre de Controle de Compras · HPE</title>
+  <link rel="stylesheet" href="src/estilo.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="palco"></div>
+
+  <header id="topo" class="vidro">
+    <div class="marca">
+      <span class="logo">HPE</span>
+      <div>
+        <b>Torre de Controle de Compras</b>
+        <small>Onde está cada pedido, do fornecedor ao estoque</small>
+      </div>
+    </div>
+    <div id="kpis"></div>
+    <div class="topo-acoes">
+      <span class="selo" title="Fornecedores, PNs e formatos de OC/invoice vêm dos documentos do MRP; as datas e quantidades são inventadas e calculadas a partir de hoje.">Dados de exemplo</span>
+      <button id="btn-creditos" class="btn-texto" type="button">Créditos</button>
+    </div>
+  </header>
+
+  <aside id="painel-lista" class="vidro">
+    <label class="busca">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <input id="busca" type="search" placeholder="Buscar PN, OC, invoice, fornecedor…" autocomplete="off">
+    </label>
+    <div id="filtros"></div>
+    <div class="lista-topo">
+      <span id="contagem"></span>
+      <button id="limpar-filtros" class="btn-texto" type="button" hidden>Limpar filtros</button>
+    </div>
+    <div id="lista"></div>
+  </aside>
+
+  <aside id="detalhe" class="vidro" hidden></aside>
+
+  <nav id="cameras" class="vidro" aria-label="Atalhos de câmera"></nav>
+
+  <footer id="tempo" class="vidro">
+    <div class="tempo-botoes">
+      <button id="btn-play" class="btn-redondo" type="button" title="Reproduzir"><svg viewBox="0 0 24 24" class="cheio"><path d="M7 4.5v15l12-7.5z"/></svg></button>
+      <div id="velocidades" class="segmentado">
+        <button data-v="1" class="ativo" type="button">1 dia/s</button>
+        <button data-v="3" type="button">3</button>
+        <button data-v="7" type="button">7</button>
+      </div>
+      <button id="btn-hoje" class="btn-texto" type="button">Hoje</button>
+    </div>
+    <div class="tempo-trilho">
+      <input id="slider" type="range" aria-label="Data de referência">
+      <div id="marcas"></div>
+    </div>
+    <div class="tempo-data">
+      <b id="data-ref"></b>
+      <small id="data-rel"></small>
+    </div>
+  </footer>
+
+  <div id="dica">Arrastar: mover · Botão direito: girar · Roda: zoom · WASD/Q/E · Espaço: play</div>
+
+  <div id="carregando">
+    <div class="carga-caixa">
+      <span class="logo grande">HPE</span>
+      <h1>Torre de Controle de Compras</h1>
+      <div class="trilho-carga"><div id="barra-carga"></div></div>
+      <p id="texto-carga">Preparando…</p>
+    </div>
+  </div>
+
+  <div id="erro" hidden>
+    <div class="vidro">
+      <h2>Não foi possível abrir o mundo 3D</h2>
+      <p></p>
+    </div>
+  </div>
+
+  <dialog id="dlg-creditos" class="vidro">
+    <form method="dialog">
+      <div class="dlg-topo">
+        <h2>Créditos e licenças</h2>
+        <button class="btn-icone" value="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <p>Modelos 3D gratuitos baixados do <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>. Os marcados CC BY exigem crédito ao autor, dado aqui. Guindastes, armazém, torre de controle, pistas, estradas e contêineres foram modelados no código.</p>
+      <div id="tabela-creditos"></div>
+      <p class="nota">Motor 3D: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (licença MIT). Textura da água: exemplos do three.js.</p>
+      <p class="nota"><b>Sobre os dados:</b> fornecedores, PNs e formatos de OC e invoice vêm dos documentos do MRP de Pós-Vendas. Datas, quantidades e combinações são de exemplo e recalculadas a partir de hoje. O mapa é estilizado: distâncias e posições não são reais.</p>
+    </form>
+  </dialog>
+
+  <script>
+    // créditos dos modelos (lidos do arquivo ao abrir o diálogo)
+    document.getElementById('btn-creditos').addEventListener('click', async () => {
+      const dlg = document.getElementById('dlg-creditos');
+      const alvo = document.getElementById('tabela-creditos');
+      if (!alvo.dataset.ok) {
+        try {
+          const lista = await (await fetch('assets/modelos/creditos.json')).json();
+          const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+          alvo.innerHTML = '<table class="tabela"><thead><tr><th>Modelo</th><th>Autor</th><th>Licença</th></tr></thead><tbody>' +
+            lista.map((c) => `<tr><td><a href="${esc(c.fonte)}" target="_blank" rel="noopener">${esc(c.modelo)}</a></td><td>${esc(c.autor)}</td><td>${esc(c.licenca)}</td></tr>`).join('') +
+            '</tbody></table>';
+          alvo.dataset.ok = '1';
+        } catch {
+          alvo.textContent = 'Lista de créditos em assets/modelos/creditos.json e CREDITOS.md.';
+        }
+      }
+      dlg.showModal();
+    });
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
