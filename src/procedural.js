@@ -330,7 +330,7 @@ export function estrada(pontos, largura = 7, y = 3.06) {
 
 // ---------- Céu e efeitos ----------
 
-let materialNuvem = null;
+let materialNuvem = null, materialNuvemFundo = null;
 /**
  * Nuvem fofa: várias bolhas irregulares (grandes no meio, pequenas em volta), base reta,
  * sombreado suave e degradê de branco (topo) para cinza-azulado (base) gravado nos vértices.
@@ -339,7 +339,12 @@ let materialNuvem = null;
 export function nuvem(semente = 1) {
   let s = semente;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  materialNuvem ??= new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#e8f0f8', emissiveIntensity: 0.28 });
+  // translúcida: um passo só de profundidade (casca de fora) e depois a cor com transparência,
+  // para não aparecerem as bolhas de dentro umas através das outras
+  materialNuvem ??= new THREE.MeshLambertMaterial({
+    vertexColors: true, emissive: '#e8f0f8', emissiveIntensity: 0.3, transparent: true, opacity: 0.66, depthWrite: false,
+  });
+  materialNuvemFundo ??= new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
   const base = new THREE.Color('#a9bccf');
   const topo = new THREE.Color('#ffffff');
   const cor = new THREE.Color();
@@ -386,11 +391,14 @@ export function nuvem(semente = 1) {
   });
   const geo = mergeGeometries(partes);
   partes.forEach((g) => g.dispose());
+  const fundo = new THREE.Mesh(geo, materialNuvemFundo);
+  fundo.renderOrder = 8;
   const malha = new THREE.Mesh(geo, materialNuvem);
+  malha.renderOrder = 9;
   malha.castShadow = false;
   malha.receiveShadow = false;
   const grupo = new THREE.Group();
-  grupo.add(malha);
+  grupo.add(fundo, malha);
   return grupo;
 }
 
