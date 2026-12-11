@@ -20,4 +20,4 @@ echo  Torre de Controle de Compras
 echo  Abrindo http://localhost:%PORTA%/  (feche esta janela para desligar)
 echo.
 start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:%PORTA%/"
-%PY% -m http.server %PORTA% --bind 127.0.0.1
+%PY% servidor.py %PORTA%

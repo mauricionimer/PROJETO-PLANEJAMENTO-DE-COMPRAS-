@@ -19,10 +19,10 @@ No Windows, dê dois cliques em **`iniciar.cmd`**. Ele liga um servidor local e 
 Também dá para abrir na mão, de dentro desta pasta:
 
 ```
-python -m http.server 8765
+python servidor.py
 ```
 
-Depois acesse `http://localhost:8765`. Abrir o `index.html` direto com dois cliques não funciona, porque o navegador bloqueia os modelos 3D fora de um servidor.
+Depois acesse `http://localhost:8765`. O `servidor.py` é o servidor simples do Python com um ajuste: avisa o navegador para não guardar cópia dos arquivos, então cada atualização aparece com um F5 comum. Abrir o `index.html` direto com dois cliques não funciona, porque o navegador bloqueia os modelos 3D fora de um servidor.
 
 O app não precisa de internet nem de instalação: o motor 3D (three.js) e os modelos estão no próprio repositório. Use Chrome ou Edge atualizados.
 
