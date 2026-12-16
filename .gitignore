@@ -2,3 +2,6 @@ Thumbs.db
 .DS_Store
 __pycache__/
 *.log
+
+# Material interno da HPE (diagramas e documentos do MRP): fica só no PC, nunca no GitHub
+interno/
