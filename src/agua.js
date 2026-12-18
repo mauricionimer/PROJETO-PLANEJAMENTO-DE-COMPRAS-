@@ -85,19 +85,21 @@ export function criarMar({ normais, dirSol, ceu, cor = 0x0e74a3, tamanho = 1.6 }
       void main() {
         #include <logdepthbuf_fragment>
         vec4 noise = getNoise( worldPosition.xz * size );
-        vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );
+        // ondas mais deitadas que na água clássica: menos facetas viradas para o céu, menos pontos brancos
+        vec3 surfaceNormal = normalize( noise.xzy * vec3( 0.8, 1.0, 0.8 ) );
         vec3 diffuseLight = vec3( 0.0 );
         vec3 specularLight = vec3( 0.0 );
         vec3 eyeDirection = normalize( eye - worldPosition.xyz );
-        // brilho do sol um pouco mais suave que na água clássica: de perto não vira um monte de traços brancos
-        sunLight( surfaceNormal, eyeDirection, 80.0, 1.3, 0.5, diffuseLight, specularLight );
-        // reflexo: o céu do retrato, na direção em que a onda reflete o olhar
+        // brilho do sol fraco e concentrado: só um rastro discreto, sem traços brancos espalhados
+        sunLight( surfaceNormal, eyeDirection, 160.0, 0.45, 0.5, diffuseLight, specularLight );
+        // reflexo: o céu do retrato, na direção em que a onda reflete o olhar, puxado para a cor do mar
         vec3 direcao = reflect( -eyeDirection, surfaceNormal );
         direcao.y = abs( direcao.y );
-        vec3 reflectionSample = textureCube( ceuSampler, direcao ).rgb;
+        vec3 reflectionSample = mix( textureCube( ceuSampler, direcao ).rgb, waterColor, 0.35 );
         float theta = max( dot( eyeDirection, surfaceNormal ), 0.0 );
         float rf0 = 0.02;
-        float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );
+        // reflexo pela metade e com teto: o mar não vira espelho branco do céu
+        float reflectance = min( ( rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 ) ) * 0.5, 0.35 );
         vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;
         // sombra de navio e guindaste escurece a água, mas sem virar mancha preta
         float sombra = mix( 0.45, 1.0, getShadowMask() );
